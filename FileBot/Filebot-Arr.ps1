@@ -47,7 +47,11 @@ param(
 
     # Radarr's and Sonarr's data folders, used to find config.xml when the key above is empty.
     [string]$RadarrDataDir   = (Join-Path $env:ProgramData 'Radarr'),
-    [string]$SonarrDataDir   = (Join-Path $env:ProgramData 'Sonarr')
+    [string]$SonarrDataDir   = (Join-Path $env:ProgramData 'Sonarr'),
+
+    # Files changed within this many minutes are reported as possibly unfinished. They are still
+    # moved: this only reports, so it works with any download client and setup.
+    [int]$RecentMinutes      = 10
 
     # ===============================================================================
 )
@@ -165,6 +169,37 @@ function Get-Subs($item) {
         Where-Object { $SubExt -contains $_.Extension.ToLower() })
 }
 
+# Signs that a download may not be finished. Reported only - nothing is skipped because of them.
+$PartialExt = '.!ut', '.!qb', '.part', '.partial', '.crdownload', '.bc!', '.tmp'
+$unfinished = New-Object System.Collections.Generic.List[object]
+function Test-Unfinished($item, $file) {
+    $why = @()
+    $file.Refresh()
+    if ($file.Length -eq 0) { $why += '0 bytes' }
+    $age = ((Get-Date) - $file.LastWriteTime).TotalMinutes
+    if ($RecentMinutes -gt 0 -and $age -ge 0 -and $age -lt $RecentMinutes) { $why += ('changed {0:N0} min ago' -f $age) }
+    # Opening for reading while refusing other writers fails only if a program is still writing to it.
+    try { $s = [IO.File]::Open($file.FullName, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read); $s.Close() }
+    catch { $why += 'still open for writing in another program' }
+    if ($item.PSIsContainer) {
+        $parts = @(Get-ChildItem -LiteralPath $item.FullName -Recurse -File -ErrorAction SilentlyContinue |
+            Where-Object { $PartialExt -contains $_.Extension.ToLower() })
+        if ($parts.Count -gt 0) { $why += "download folder still has $($parts.Count) partial file(s) ($($parts[0].Name))" }
+    }
+    if ($why.Count -gt 0) {
+        $verb = if ($Test) { 'would be moved' } else { 'moved anyway' }
+        Write-Warning "Possibly unfinished ($verb): $($file.Name) - $($why -join '; ')"
+        $unfinished.Add([pscustomobject]@{ File = $file.FullName; Reasons = ($why -join '; ') })
+    }
+}
+function Write-UnfinishedSummary {
+    if ($unfinished.Count -eq 0) { return }
+    $verb = if ($Test) { 'would be moved' } else { 'were moved' }
+    Write-Host ''
+    Write-Host ("Possibly unfinished files: {0} ({1} as usual; check them, e.g. with Find-CorruptMedia.ps1)" -f $unfinished.Count, $verb) -ForegroundColor Yellow
+    foreach ($u in $unfinished) { Write-Host ("  {0}`n      {1}" -f $u.File, $u.Reasons) -ForegroundColor Yellow }
+}
+
 $items = if ($Path) { Get-Item -LiteralPath $Path } else { Get-ChildItem -LiteralPath $cfg.Downloads }
 
 foreach ($item in $items) {
@@ -176,6 +211,7 @@ foreach ($item in $items) {
     $match = Find-LibraryItem $item.Name
     if ($match) {
         Write-Host "[$($cfg.App)] $($item.Name) -> $($match.title)"
+        foreach ($v in $videos) { Test-Unfinished $item $v }
         foreach ($f in @($videos) + @(Get-Subs $item)) { Add-Job $match $f.FullName }
         continue
     }
@@ -183,7 +219,7 @@ foreach ($item in $items) {
     $found = $false
     foreach ($v in $videos) {
         $m = Find-LibraryItem $v.Name
-        if ($m) { Add-Job $m $v.FullName; $found = $true; Write-Host "[$($cfg.App)] $($v.Name) -> $($m.title)" }
+        if ($m) { Test-Unfinished $item $v; Add-Job $m $v.FullName; $found = $true; Write-Host "[$($cfg.App)] $($v.Name) -> $($m.title)" }
     }
     if (-not $found) { Write-Warning "Not in $($cfg.App), skipped: $($item.Name)" }
 }
@@ -213,4 +249,5 @@ foreach ($job in $jobs.Values) {
     try { Invoke-Arr POST command $cmd | Out-Null }
     catch { Write-Warning "Moved, but couldn't ask $($cfg.App) to rescan: $_" }
 }
+Write-UnfinishedSummary
 exit $failed

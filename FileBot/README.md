@@ -64,6 +64,7 @@ All server-specific paths and addresses are settings at the top of each script, 
 | `$SonarrUrl` | `http://localhost:8989` | Sonarr address |
 | `$RadarrApiKey` / `$SonarrApiKey` | empty | API keys. Leave empty to read them from `config.xml` |
 | `$RadarrDataDir` / `$SonarrDataDir` | `C:\ProgramData\Radarr` / `C:\ProgramData\Sonarr` | Where Radarr/Sonarr keep `config.xml` |
+| `$RecentMinutes` | `10` | Files changed this recently are reported as possibly unfinished (see below). 0 = don't check the age |
 
 Where the movies and TV end up is not set here: the script uses each movie's or series' folder from
 Radarr/Sonarr, so your library locations only need to be right in those apps.
@@ -105,6 +106,23 @@ Filebot-TV.bat "E:\Downloads\TV\Some.Show.S01E02"
 The `.bat` files find `Filebot-Arr.ps1` in their own folder, so keep them together.
 
 The script's exit code is the number of FileBot runs that failed (0 means everything worked).
+
+### Possibly unfinished downloads
+
+If FileBot moves a download before it has finished, the library ends up with empty, all-zero or cut-off files
+(often with an empty quality tag in the name, like `Movie (2024) - [ BluRay ].mp4`). To help spot this, every video
+about to be moved is checked for signs that it may not be finished:
+
+- it's 0 bytes
+- it changed in the last `$RecentMinutes` minutes
+- another program still has it open for writing
+- its download folder still holds partial-download files (`.!ut`, `.!qB`, `.part`, `.crdownload` and similar)
+
+Each one gets a warning, and a count and list are shown at the end. **These files are still moved as usual**:
+setups differ (some clients write straight to the final name, some keep files open while seeding), so the script
+only reports. If you see these warnings often, have your download client keep unfinished downloads in a separate
+folder and move them into the download folder only when complete, and check moved files with
+[`Find-CorruptMedia.ps1`](../Health/).
 
 ### Naming examples
 
