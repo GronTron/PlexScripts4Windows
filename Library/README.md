@@ -26,7 +26,8 @@
   Both are fixed. A third run confirmed the fixes: Radarr and Sonarr now confirm most matches, and the 85
   disagreements it found were spot-checked and are real (wrong Plex matches, remakes vs originals, a
   documentary vs a drama of the same name). After that run, a "LikelyWrong" column was added; it uses the
-  same folder-year logic used to review that run's results.
+  same folder-year logic used to review that run's results. A fourth run with that column gave the same
+  counts and split the 85 disagreements into Plex 17, Sonarr 8, Radarr 2 and 58 unclear.
 
 | File | What it does |
 |---|---|
