@@ -13,7 +13,9 @@
         No duration          ffprobe can't work out how long it is
         Too small            far fewer bytes than its length needs (often a cut-off download)
         No audio stream      the file has no audio track (warning)
-        Container errors     ffprobe opened it but reported errors (warning)
+        Damaged partway      zeros or a broken header partway through - usually a download that
+                             was moved before it finished
+        Container errors     ffprobe opened it but reported other errors (warning)
         Decode errors        (CheckLevel = 'Decode' only) errors decoding the first and last
                              seconds of video, which catches most truncated files
 
@@ -206,7 +208,14 @@ function Test-MediaFile([IO.FileInfo]$f) {
     if ($audio.Count -eq 0) { $problems.Add(@{ Severity = 'Warning'; Problem = 'No audio stream'; Details = '' }) }
     # Messages that don't affect playback are ignored.
     $errLines = @(($r.Err -split "`r?`n") | Where-Object { $_.Trim() -and $_ -notmatch $harmlessRx })
-    if ($errLines.Count -gt 0) { $problems.Add(@{ Severity = 'Warning'; Problem = 'Container errors'; Details = (Get-FirstLine ($errLines -join "`n")) }) }
+    if ($errLines.Count -gt 0) {
+        $errText = $errLines -join "`n"
+        # A run of zeros partway through (an unfinished download that was moved anyway) or a broken header is damage, not a quirk.
+        if ($errText -match '0x00 at pos [1-9]|missing mandatory atoms|broken header') {
+            $problems.Add(@{ Severity = 'Error'; Problem = 'Damaged partway'; Details = (Get-FirstLine $errText) })
+        }
+        else { $problems.Add(@{ Severity = 'Warning'; Problem = 'Container errors'; Details = (Get-FirstLine $errText) }) }
+    }
 
     if ($CheckLevel -eq 'Decode' -and $ffmpeg -and $video.Count -gt 0 -and $duration -gt 0) {
         $start = Invoke-Tool $ffmpeg "-hide_banner -nostdin -v error -t $DecodeSeconds -i $q -map 0:v:0 -f null -"

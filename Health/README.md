@@ -12,8 +12,14 @@
 `-ChangedInLastDays 30` (603 files, Quick check, 1 minute 12 seconds). It found 5 empty files, 2 unreadable
 files and 2 files damaged partway through, all confirmed by their details. After that run, a harmless MP4 chapter
 warning is ignored, and "changed in the last N days" also counts a file's Created date, because files moved
-to another drive keep their old Modified date (that run missed most recent imports for that reason). A full run
-and the `Decode` level haven't been tested yet.
+to another drive keep their old Modified date (that run missed most recent imports for that reason). A second
+run checked 3,078 recent files in under 7 minutes, skipped the 589 cached from the first, and found 15 files that
+are all zeros from the start and 9 damaged partway through. Zeros partway through are now reported as errors
+("Damaged partway"), not warnings. A full run and the `Decode` level haven't been tested yet.
+
+**If you see many all-zero or damaged files:** that's the pattern of downloads moved before they finished
+(torrent clients reserve the whole file first and fill it in). Have your download client keep unfinished
+downloads in a separate folder from the one FileBot, Radarr or Sonarr import from.
 
 | File | What it does |
 |---|---|
@@ -28,9 +34,10 @@ and the `Decode` level haven't been tested yet.
 | No video stream | Error | The file has no video track |
 | No duration | Error | ffprobe can't work out how long it is |
 | Too small | Error | Far fewer bytes than its length needs, usually a cut-off download |
+| Damaged partway | Error | A run of zeros or a broken header partway through the file, usually a download that was moved before it finished |
 | Decode errors | Error | `Decode` level only: errors decoding the first or last seconds of video |
 | No audio stream | Warning | The file has no audio track |
-| Container errors | Warning | ffprobe opened it but reported problems |
+| Container errors | Warning | ffprobe opened it but reported other problems. Harmless messages (an MP4 chapter list pointing at a missing track) are ignored |
 
 ## Requirements
 
