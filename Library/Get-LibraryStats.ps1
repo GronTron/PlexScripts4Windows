@@ -85,10 +85,11 @@ function Get-PlexItems($Section) {
     } while ($items.Count -gt 0 -and $start -lt [int]$mc.totalSize)
 }
 function Get-ResolutionLabel($m) {
+    # Plex's own label first: it goes by width too, so a 1920x800 widescreen film is still 1080p.
+    switch ([string]$m.videoResolution) { '4k' { return '4K' } '2160' { return '4K' } '1080' { return '1080p' } '720' { return '720p' } '576' { return 'SD' } '480' { return 'SD' } 'sd' { return 'SD' } }
     $h = 0; [void][int]::TryParse([string]$m.height, [ref]$h)
-    if ($h -le 0) {
-        switch ([string]$m.videoResolution) { '4k' { $h = 2160 } '1080' { $h = 1080 } '720' { $h = 720 } '576' { $h = 576 } '480' { $h = 480 } 'sd' { $h = 480 } }
-    }
+    $w = 0; [void][int]::TryParse([string]$m.width, [ref]$w)
+    $h = [Math]::Max($h, [int]($w * 9 / 16))
     if ($h -ge 1600) { return '4K' }
     if ($h -ge 900)  { return '1080p' }
     if ($h -ge 650)  { return '720p' }
@@ -114,13 +115,21 @@ $epoch     = [DateTime]'1970-01-01'
 $recentCut = (Get-Date).ToUniversalTime().AddDays(-30)
 $files     = New-Object System.Collections.Generic.List[object]
 $libs      = New-Object System.Collections.Generic.List[object]
+$seenFiles = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+$movieKeys = New-Object 'System.Collections.Generic.HashSet[string]'
+$epKeys    = New-Object 'System.Collections.Generic.HashSet[string]'
+$showEps   = @{}   # show title -> number of episodes
 
 foreach ($sec in @(Get-PlexSections)) {
     Write-Host "Reading $($sec.title)..." -ForegroundColor Cyan
     $items = @(Get-PlexItems $sec)
     $shows = @{}
     foreach ($v in $items) {
-        if ($v.type -eq 'episode') { $shows[[string]$v.grandparentTitle] = $true }
+        if ($v.type -eq 'episode') {
+            $shows[[string]$v.grandparentTitle] = $true
+            if ($epKeys.Add("$($sec.key)/$($v.ratingKey)")) { $showEps[[string]$v.grandparentTitle] = 1 + [int]$showEps[[string]$v.grandparentTitle] }
+        }
+        else { [void]$movieKeys.Add("$($sec.key)/$($v.ratingKey)") }
         $added = $null
         $sec_ = 0
         if ([long]::TryParse([string]$v.addedAt, [ref]$sec_)) { $added = $epoch.AddSeconds($sec_) }
@@ -130,8 +139,12 @@ foreach ($sec in @(Get-PlexSections)) {
                 $dur  = [long]0; [void][long]::TryParse([string]$p.duration, [ref]$dur)
                 if ($dur -le 0) { [void][long]::TryParse([string]$m.duration, [ref]$dur) }
                 $file = [string]$p.file
+                # A file holding two episodes (S01E01-E02) is listed under both: count it once.
+                if ($file -and -not $seenFiles.Add($file)) { continue }
                 $root = ''
-                try { $root = [IO.Path]::GetPathRoot($file) } catch { }
+                # Strip Windows' long-path prefix (\\?\E:\... or \\?\UNC\server\share) so the drive is E:\
+                $plain = $file -replace '^\\\\\?\\UNC\\', '\\' -replace '^\\\\\?\\', ''
+                try { $root = [IO.Path]::GetPathRoot($plain) } catch { }
                 $title = if ($v.type -eq 'episode') { '{0} S{1:D2}E{2:D2}' -f $v.grandparentTitle, [int]$v.parentIndex, [int]$v.index }
                          elseif ($v.year) { "$($v.title) ($($v.year))" } else { [string]$v.title }
                 $decade = ''
@@ -178,8 +191,8 @@ function E([string]$s) { return [Net.WebUtility]::HtmlEncode($s) }
 
 $totalBytes = [double](($files | Measure-Object SizeBytes -Sum).Sum)
 $totalMin   = [double](($files | Measure-Object DurationMin -Sum).Sum)
-$movieCount = @($files | Where-Object Kind -eq 'movie' | Select-Object -ExpandProperty RatingKey -Unique).Count
-$epCount    = @($files | Where-Object Kind -eq 'episode' | Select-Object -ExpandProperty RatingKey -Unique).Count
+$movieCount = $movieKeys.Count
+$epCount    = $epKeys.Count
 $showCount  = [int](($libs | Measure-Object Shows -Sum).Sum)
 $recent     = @($files | Where-Object { $_.AddedUtc -and $_.AddedUtc -ge $recentCut })
 $recentBytes = [double](($recent | Measure-Object SizeBytes -Sum).Sum)
@@ -263,7 +276,7 @@ $topFiles = $files | Sort-Object SizeBytes -Descending | Select-Object -First $T
     '<tr><td>{0}</td><td>{1}</td><td>{2}</td><td>{3}</td><td class="num">{4:N1}</td><td class="num">{5}</td></tr>' -f (E $_.Title), (E $_.Library), (E $_.Resolution), (E $_.VideoCodec), $_.BitrateMbps, (Format-Size $_.SizeBytes)
 }
 $topShows = $files | Where-Object Kind -eq 'episode' | Group-Object Show | ForEach-Object {
-    [pscustomobject]@{ Show = $_.Name; Episodes = @($_.Group | Select-Object -ExpandProperty RatingKey -Unique).Count; Bytes = [double](($_.Group | Measure-Object SizeBytes -Sum).Sum) }
+    [pscustomobject]@{ Show = $_.Name; Episodes = [int]$showEps[$_.Name]; Bytes = [double](($_.Group | Measure-Object SizeBytes -Sum).Sum) }
 } | Sort-Object Bytes -Descending | Select-Object -First $TopCount | ForEach-Object {
     '<tr><td>{0}</td><td class="num">{1:N0}</td><td class="num">{2}</td><td class="num">{3}</td></tr>' -f (E $_.Show), $_.Episodes, (Format-Size ($_.Bytes / [Math]::Max(1, $_.Episodes))), (Format-Size $_.Bytes)
 }
@@ -295,7 +308,7 @@ h2 { font-size:15px; margin:0 0 4px; }
 .tv { font-size:24px; font-weight:600; margin:2px 0; font-variant-numeric:tabular-nums; }
 .ts, .sub { color:var(--text-secondary); font-size:12px; }
 .sub { margin:0 0 10px; }
-.grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:12px; margin-bottom:12px; }
+.grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:12px; margin-bottom:12px; align-items:start; }
 .wide { margin-bottom:12px; }
 .bars { display:flex; flex-direction:column; gap:2px; }
 .row { position:relative; display:grid; grid-template-columns:minmax(90px, 34%) 1fr auto; align-items:center; gap:10px; padding:5px 4px; border-radius:6px; outline:none; cursor:default; }

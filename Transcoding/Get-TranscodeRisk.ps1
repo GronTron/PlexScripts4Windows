@@ -118,10 +118,11 @@ function Get-ItemTitle($v) {
     return [string]$v.title
 }
 function Get-Height($m) {
+    # Plex's own label first: it goes by width too, so a 3840x1600 widescreen film counts as 2160p.
+    switch ([string]$m.videoResolution) { '4k' { return 2160 } '2160' { return 2160 } '1080' { return 1080 } '720' { return 720 } '576' { return 576 } '480' { return 480 } 'sd' { return 480 } }
     $h = 0; [void][int]::TryParse([string]$m.height, [ref]$h)
-    if ($h -gt 0) { return $h }
-    switch ([string]$m.videoResolution) { '4k' { return 2160 } '1080' { return 1080 } '720' { return 720 } '576' { return 576 } '480' { return 480 } 'sd' { return 480 } }
-    return 0
+    $w = 0; [void][int]::TryParse([string]$m.width, [ref]$w)
+    return [Math]::Max($h, [int]($w * 9 / 16))
 }
 
 $imageSubCodecs = @('pgs', 'hdmv_pgs_subtitle', 'vobsub', 'dvd_subtitle', 'dvdsub', 'dvb_subtitle', 'xsub')
