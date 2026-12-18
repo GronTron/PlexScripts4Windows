@@ -9,7 +9,10 @@
 > particular purpose. The author accepts no responsibility or liability for data loss, damage or any other
 > problem that results from using them.
 
-**Tested on:** these scripts were tested against a real Plex Media Server running on Windows 10 22H2.
+**Tested on:** the original, private versions of these scripts were tested against a real Plex Media Server
+running on Windows 10 22H2. The versions here were then cleaned up and remade for public use (personal paths,
+API keys and tokens removed; settings moved into a configuration block; prompts made optional) and have not
+been re-tested in this form.
 
 Find duplicate movies and TV episodes in your library, keep the best copy, and remove the rest.
 It's two steps: **find** writes a report you can review and edit, then **remove** acts only on that report.
