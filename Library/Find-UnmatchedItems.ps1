@@ -210,10 +210,11 @@ function Get-NameInfo([string]$name, [bool]$isFile) {
 }
 
 $rows = New-Object System.Collections.Generic.List[object]
-function Add-Row([string]$Severity, [string]$Problem, $Item, [string]$Details, [string]$Fix, [string]$ArrInfo = '') {
+function Add-Row([string]$Severity, [string]$Problem, $Item, [string]$Details, [string]$Fix, [string]$ArrInfo = '', [string]$LikelyWrong = '') {
     $rows.Add([pscustomobject]@{
-        Severity  = $Severity
-        Problem   = $Problem
+        Severity    = $Severity
+        Problem     = $Problem
+        LikelyWrong = $LikelyWrong
         Library   = $Item.Library
         Kind      = $Item.Kind
         PlexTitle = $Item.Title
@@ -326,8 +327,15 @@ foreach ($it in $items) {
             }
         }
         if ($compared -and -not $same) {
+            # Which side is probably wrong: a Plex match with no year is usually a stub; otherwise the folder's year decides.
+            $folderYear = (Get-NameInfo (Get-Leaf $f) $false).Year
+            $arrYear = 0; [void][int]::TryParse([string]$a.Year, [ref]$arrYear)
+            $likely = 'Check'
+            if ($it.Year -le 0 -and $arrYear -gt 0) { $likely = 'Plex' }
+            elseif ($folderYear -gt 0 -and $folderYear -eq $arrYear -and $folderYear -ne $it.Year) { $likely = 'Plex' }
+            elseif ($folderYear -gt 0 -and $folderYear -eq $it.Year -and $folderYear -ne $arrYear) { $likely = $a.App }
             Add-Row 'High' "Plex and $($a.App) disagree" $it ("Same folder, different title: Plex has '{0} ({1})', {2} has '{3} ({4})'." -f $it.Title, $it.Year, $a.App, $a.Title, $a.Year) `
-                "Check which is right. If Plex is wrong: $fixMatch If $($a.App) is wrong, fix the movie/series in $($a.App) (edit, or remove and re-add without deleting files)." $arrInfo
+                "Check which is right. If Plex is wrong: $fixMatch If $($a.App) is wrong, fix the movie/series in $($a.App) (edit, or remove and re-add without deleting files)." $arrInfo $likely
         }
         elseif ($compared) { $arrConfirmed = $true }
     }
@@ -398,7 +406,7 @@ foreach ($it in $items) {
 $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
 $reportPath = Join-Path $OutputDir "UnmatchedItems_$stamp.csv"
 $order = @{ High = 0; Medium = 1; Low = 2 }
-$rows | Sort-Object @{ e = { $order[$_.Severity] } }, Problem, Library, PlexTitle | Export-Csv -LiteralPath $reportPath -NoTypeInformation -Encoding UTF8
+$rows | Sort-Object @{ e = { $order[$_.Severity] } }, Problem, @{ e = { if ($_.LikelyWrong -eq 'Check') { 1 } else { 0 } } }, Library, PlexTitle | Export-Csv -LiteralPath $reportPath -NoTypeInformation -Encoding UTF8
 
 Write-Host ''
 Write-Host '================ Unmatched and mismatched items ================' -ForegroundColor Cyan
@@ -408,4 +416,9 @@ foreach ($lvl in 'High', 'Medium', 'Low') {
     Write-Host ("{0,-7} : {1}" -f $lvl, $c) -ForegroundColor (@{ High = 'Red'; Medium = 'Yellow'; Low = 'Gray' }[$lvl])
 }
 $rows | Group-Object Problem | Sort-Object Count -Descending | ForEach-Object { Write-Host ("  {0,6}  {1}" -f $_.Count, $_.Name) }
+$dis = @($rows | Where-Object { $_.LikelyWrong })
+if ($dis.Count -gt 0) {
+    Write-Host 'Disagreements, probably wrong in:'
+    $dis | Group-Object LikelyWrong | Sort-Object Count -Descending | ForEach-Object { Write-Host ("  {0,6}  {1}" -f $_.Count, $(if ($_.Name -eq 'Check') { 'unclear (same title and year on both sides)' } else { $_.Name })) }
+}
 Write-Host ("Report  : {0}" -f $reportPath)

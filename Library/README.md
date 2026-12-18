@@ -23,7 +23,10 @@
   cut the title rows from 53 to 18, most of which are now reported by the new checks instead. A second run
   found two more bugs: Radarr/Sonarr lists were read as a single item on Windows PowerShell 5.1, so their
   confirmation never worked, and joined-up spellings ("Puppetmaster", "1114" for "11:14") were flagged again.
-  Both are fixed; this version hasn't been re-run on the server yet.
+  Both are fixed. A third run confirmed the fixes: Radarr and Sonarr now confirm most matches, and the 85
+  disagreements it found were spot-checked and are real (wrong Plex matches, remakes vs originals, a
+  documentary vs a drama of the same name). After that run, a "LikelyWrong" column was added; it uses the
+  same folder-year logic used to review that run's results.
 
 | File | What it does |
 |---|---|
@@ -80,7 +83,7 @@ Writes `UnmatchedItems_<time>.csv`. Each row says what's wrong and how to fix it
 | Severity | Problem | Meaning |
 |---|---|---|
 | High | Unmatched in Plex | Plex has no online match |
-| High | Plex and Radarr/Sonarr disagree | The same folder is a different title in Radarr or Sonarr (different TMDb/IMDb/TVDb ID) |
+| High | Plex and Radarr/Sonarr disagree | The same folder is a different title in Radarr or Sonarr (different TMDb/IMDb/TVDb ID). The **LikelyWrong** column guesses which side is wrong: a Plex match with no year, or a folder year that matches only one side, points to the other; "Check" means both sides have the same title and year |
 | High | Folder ID tag differs | The folder name's `{tmdb-…}`, `{imdb-…}` or `{tvdb-…}` tag isn't the ID Plex matched |
 | High | Different titles merged into one item | One Plex item is made of folders with different titles or years, e.g. "Scrubs (2001)" + "Scrubs (2026)" |
 | Medium | Year differs from folder | e.g. folder "Dune (2021)" but Plex says 1984 |
