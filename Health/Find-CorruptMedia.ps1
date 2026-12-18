@@ -145,6 +145,8 @@ $skipDirRx = '(?i)[\\/](?:@eaDir|#recycle|#snapshot|\$RECYCLE\.BIN|System Volume
 
 # ffprobe messages that don't affect playback (e.g. an MP4 chapter list pointing at a missing track).
 $harmlessRx = '(?i)Referenced QT chapter track not found'
+# ffmpeg messages from its output stage during decode checks, not from the file.
+$harmlessDecodeRx = '(?i)^\s*\[null @|non monotonically increasing dts'
 
 function Invoke-Tool([string]$Exe, [string]$Arguments) {
     # Runs ffprobe/ffmpeg, returns exit code + output, and stops it after $TimeoutSeconds.
@@ -225,8 +227,14 @@ function Test-MediaFile([IO.FileInfo]$f) {
         foreach ($pair in @(@('start', $start), @('end', $endR))) {
             $res = $pair[1]
             if ($res.TimedOut) { $problems.Add(@{ Severity = 'Error'; Problem = 'Decode errors'; Details = "decoding the $($pair[0]) took over $TimeoutSeconds s" }) }
-            elseif ($res.ExitCode -ne 0 -or $res.Err.Trim()) {
-                $problems.Add(@{ Severity = 'Error'; Problem = 'Decode errors'; Details = "at the $($pair[0]): " + (Get-FirstLine $res.Err) })
+            else {
+                # Only problems reading the file count: messages from ffmpeg's throwaway output ("[null @ ...]",
+                # e.g. timestamp warnings when decoding just a few seconds) say nothing about the file.
+                $decErr = @(($res.Err -split "`r?`n") | Where-Object { $_.Trim() -and $_ -notmatch $harmlessDecodeRx })
+                if ($res.ExitCode -ne 0 -or $decErr.Count -gt 0) {
+                    $msg = if ($decErr.Count -gt 0) { $decErr -join "`n" } else { $res.Err }
+                    $problems.Add(@{ Severity = 'Error'; Problem = 'Decode errors'; Details = "at the $($pair[0]): " + (Get-FirstLine $msg) })
+                }
             }
         }
     }

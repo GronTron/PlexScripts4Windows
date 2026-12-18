@@ -16,8 +16,11 @@ to another drive keep their old Modified date (that run missed most recent impor
 run checked 3,078 recent files in under 7 minutes, skipped the 589 cached from the first, and found 15 files that
 are all zeros from the start and 9 damaged partway through. Zeros partway through are now reported as errors
 ("Damaged partway"), not warnings. A `Decode` run was started and stopped partway; it showed that stopping
-lost that run's findings, so problems are now saved to the report as they're found. A full run and a complete
-`Decode` run haven't been tested yet.
+lost that run's findings, so problems are now saved to the report as they're found. A second `Decode` run, stopped
+after 183 files, confirmed that: it saved its partial report and cache and printed where they were. It flagged 39
+files, but 38 were ffmpeg timestamp messages from its own output stage, not faults in the files (whole seasons that
+play fine), so those are now ignored; the one real find was a movie with zeros 5.5 GB in, which the Quick check
+can't see. A full run and a complete `Decode` run haven't been tested yet.
 
 **If you see many all-zero or damaged files:** that's the pattern of downloads moved before they finished
 (torrent clients reserve the whole file first and fill it in). Have your download client keep unfinished
