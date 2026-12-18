@@ -14,7 +14,8 @@ PowerShell and batch scripts for managing a Plex library on Windows alongside Ra
 **Tested on:** the original, private versions of these scripts were tested against a real Plex Media Server
 running on Windows 10 22H2. The versions here were then cleaned up and remade for public use (personal paths,
 API keys and tokens removed; settings moved into a configuration block; prompts made optional) and have not
-been re-tested in this form.
+been re-tested in this form. The scripts in `Health/`, `Transcoding/` and `Library/` are new and haven't been
+tested against a real Plex server yet.
 
 ## Folders and scripts
 
@@ -25,6 +26,9 @@ been re-tested in this form.
 | [`Subtitles/`](Subtitles/) | Removes external subtitle files that aren't in the languages you keep. |
 | [`Surround/`](Surround/) | Finds media without surround audio your sound system can decode, asks Radarr for better copies, and removes files with no usable audio. |
 | [`Sync/`](Sync/) | Checks that Radarr/Sonarr point at the same folders Plex uses, and fixes mismatches. |
+| [`Health/`](Health/) | Finds video files that are empty, truncated or can't be read. |
+| [`Transcoding/`](Transcoding/) | Lists files likely to make Plex transcode on your players, and why. |
+| [`Library/`](Library/) | An HTML stats page of your libraries, and a report of unmatched or wrongly matched items. |
 | `Remove-EmptyFolders.ps1` | Removes folders under your library roots that contain no video files. Set your library folders in `$Path` at the top (or pass `-Path`), and run with `-WhatIf` to preview. |
 | `legacy/` | Older one-liners kept for reference. |
 
@@ -49,6 +53,8 @@ What a plain run does:
 - **Reports only, until you turn the action on in its settings:** Find-MediaDuplicates,
   Remove-NonEnglishSubtitles, Plex-FindNoSurround, Radarr-SearchNoSurround, Plex-DeleteIncompatible and
   Sync-ArrPathsWithPlex.
+- **Only ever report, never change anything:** Find-CorruptMedia, Get-TranscodeRisk, Get-LibraryStats and
+  Find-UnmatchedItems.
 - **Acts straight away:** Filebot-Arr moves downloads, Remove-MediaDuplicates sends the newest report's Delete
   rows to the Recycle Bin, and Remove-EmptyFolders **permanently** deletes folders with no video.
   Run these with `-WhatIf` (`-Test` for Filebot-Arr) first.

@@ -119,14 +119,16 @@ function Get-PlexLibraryFolders([string[]]$Types) {
         throw "No library folders set and no Plex token found. Set `$Path (or `$PlexToken) at the top of $PSCommandPath."
     }
     try {
-        $sections = Invoke-RestMethod -Headers @{ Accept = 'application/json' } `
+        # XML, not JSON: Plex JSON can hold both "guid" and "Guid", which Windows PowerShell can't parse.
+        $sections = Invoke-RestMethod -UseBasicParsing `
             -Uri ($PlexUrl.TrimEnd('/') + '/library/sections?X-Plex-Token=' + [uri]::EscapeDataString($PlexToken))
+        if ($sections -is [string]) { $sections = [xml]$sections }
     }
     catch {
         throw "No library folders set, and Plex at $PlexUrl couldn't be reached to look them up ($($_.Exception.Message)). Set `$Path at the top of $PSCommandPath."
     }
-    $folders = @($sections.MediaContainer.Directory | Where-Object { $Types -contains $_.type } |
-        ForEach-Object { $_.Location } | ForEach-Object { [string]$_.path } | Where-Object { $_ } | Sort-Object -Unique)
+    $folders = @($sections.SelectNodes('/MediaContainer/Directory') | Where-Object { $Types -contains $_.GetAttribute('type') } |
+        ForEach-Object { $_.SelectNodes('Location') } | ForEach-Object { $_.GetAttribute('path') } | Where-Object { $_ } | Sort-Object -Unique)
     if ($folders.Count -eq 0) { throw "Plex has no libraries of type $($Types -join '/'). Set `$Path at the top of $PSCommandPath." }
     Write-Host ("Library folders from Plex: {0}" -f ($folders -join ', '))
     return $folders

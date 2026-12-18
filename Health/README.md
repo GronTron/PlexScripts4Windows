@@ -1,0 +1,63 @@
+# Health scripts
+
+> [!WARNING]
+> **Use at your own risk.** These scripts were written with the help of AI (Anthropic's Claude) and may contain
+> mistakes. Read a script before you run it, and keep backups of anything you can't afford to lose.
+>
+> The scripts are provided "as is", without warranty of any kind, express or implied, including fitness for a
+> particular purpose. The author accepts no responsibility or liability for data loss, damage or any other
+> problem that results from using them.
+
+**Tested on:** not yet. These scripts are new and haven't been run against a real Plex server.
+
+| File | What it does |
+|---|---|
+| `Find-CorruptMedia.ps1` | Finds video files that are empty, truncated or can't be read. **Changes nothing**; writes a report. |
+
+## What it checks
+
+| Problem | Severity | Meaning |
+|---|---|---|
+| Empty file | Error | 0 bytes |
+| Unreadable | Error | ffprobe can't open the file or read its container |
+| No video stream | Error | The file has no video track |
+| No duration | Error | ffprobe can't work out how long it is |
+| Too small | Error | Far fewer bytes than its length needs, usually a cut-off download |
+| Decode errors | Error | `Decode` level only: errors decoding the first or last seconds of video |
+| No audio stream | Warning | The file has no audio track |
+| Container errors | Warning | ffprobe opened it but reported problems |
+
+## Requirements
+
+- [FFmpeg](https://ffmpeg.org/) for `ffprobe.exe` (and `ffmpeg.exe` for the `Decode` level): `winget install Gyan.FFmpeg`.
+  Without it, only empty files are detected.
+
+## Setup
+
+The script runs with no input. Settings are in the `CONFIGURATION` block at the top:
+
+| Setting | Default | What it is |
+|---|---|---|
+| `$Path` | empty | Folders to check. Empty = the folders of your Plex movie and TV libraries |
+| `$PlexUrl` / `$PlexToken` | `http://localhost:32400` / empty | Used to find your library folders. Empty token = read from the registry on the Plex server |
+| `$CheckLevel` | `Quick` | `Quick` reads each file's header; `Decode` also decodes the start and end (slower, catches truncation) |
+| `$DecodeSeconds` | `10` | Seconds decoded at each end with `Decode` |
+| `$FFprobePath` | empty | Path to `ffprobe.exe` if it isn't on PATH |
+| `$ChangedInLastDays` | `0` | Only check files changed recently. 0 = all |
+| `$UseCache` | `$true` | Skip files that passed before and haven't changed |
+| `$TimeoutSeconds` | `120` | Give up on one file after this long |
+| `$OutputDir` | `Reports` next to the script | Where the report and cache go |
+
+## Usage
+
+```powershell
+.\Find-CorruptMedia.ps1                      # quick check of everything (cached after the first run)
+.\Find-CorruptMedia.ps1 -CheckLevel Decode   # thorough check
+```
+
+The first run reads every file, so a large library can take a while. Files that pass are remembered in
+`Reports\CorruptMedia_cache.csv`, so later runs only check new or changed files. Delete the cache to check
+everything again.
+
+The report, `CorruptMedia_<time>.csv`, lists errors first. Re-download or replace those files; warnings are
+worth a look but often play fine.
