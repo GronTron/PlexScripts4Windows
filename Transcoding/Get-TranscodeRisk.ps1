@@ -125,6 +125,16 @@ function Get-Height($m) {
     return [Math]::Max($h, [int]($w * 9 / 16))
 }
 
+function Get-CodecName([string]$c) {
+    # Plex's codec names, as people know them.
+    $names = @{ h264 = 'H.264'; hevc = 'HEVC'; av1 = 'AV1'; vp9 = 'VP9'; vp8 = 'VP8'; mpeg4 = 'MPEG-4 (XviD/DivX)'; mpeg2video = 'MPEG-2'
+                mpeg1video = 'MPEG-1'; vc1 = 'VC-1'; wmv1 = 'WMV 7'; wmv2 = 'WMV 8'; wmv3 = 'WMV 9'; msmpeg4v2 = 'MS MPEG-4 v2'; msmpeg4v3 = 'MS MPEG-4 v3'
+                rv40 = 'RealVideo 4'; vp6f = 'Flash VP6'; aac = 'AAC'; ac3 = 'Dolby Digital'; eac3 = 'Dolby Digital+'; truehd = 'TrueHD'; dca = 'DTS'
+                'dca-ma' = 'DTS-HD MA'; dts = 'DTS'; mp3 = 'MP3'; mp2 = 'MP2'; flac = 'FLAC'; opus = 'Opus'; vorbis = 'Vorbis'; pcm = 'PCM'
+                wmav2 = 'WMA'; wmapro = 'WMA Pro'; cook = 'RealAudio'; avi = 'AVI'; asf = 'ASF (WMV)'; mpegts = 'MPEG-TS'; flv = 'FLV'; rm = 'RealMedia'; mpeg = 'MPEG' }
+    if ($names.ContainsKey($c)) { return $names[$c] }
+    return $c.ToUpperInvariant()
+}
 $imageSubCodecs = @('pgs', 'hdmv_pgs_subtitle', 'vobsub', 'dvd_subtitle', 'dvdsub', 'dvb_subtitle', 'xsub')
 $videoCodecsL   = @($VideoCodecs | ForEach-Object { $_.ToLowerInvariant() })
 $audioCodecsL   = @($AudioCodecs | ForEach-Object { $_.ToLowerInvariant() })
@@ -136,6 +146,7 @@ $started = Get-Date
 $stamp   = $started.ToString('yyyyMMdd_HHmmss')
 $rows    = New-Object System.Collections.Generic.List[object]
 $checked = 0
+$seenFiles = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
 
 foreach ($sec in @(Get-PlexSections)) {
     Write-Host "Checking $($sec.title)..." -ForegroundColor Cyan
@@ -159,6 +170,9 @@ foreach ($sec in @(Get-PlexSections)) {
         }
 
         foreach ($m in $medias) {
+            # A file holding two episodes (S01E01-E02) is listed under both: check it once.
+            $firstFile = [string](Get-Kids $m.Part | Select-Object -First 1).file
+            if ($firstFile -and -not $seenFiles.Add($firstFile)) { continue }
             $checked++
             $reasons = New-Object System.Collections.Generic.List[object]
             $height  = Get-Height $m
@@ -169,7 +183,7 @@ foreach ($sec in @(Get-PlexSections)) {
             $mbps    = [Math]::Round($kbps / 1000, 1)
 
             if ($height -gt $MaxResolution)                          { $reasons.Add(@('High', "Resolution ${height}p is above ${MaxResolution}p", "Resolution above ${MaxResolution}p")) }
-            if ($vcodec -and $videoCodecsL -notcontains $vcodec)     { $reasons.Add(@('High', "Video codec $($vcodec.ToUpper()) isn't supported", "Video codec $($vcodec.ToUpper())")) }
+            if ($vcodec -and $videoCodecsL -notcontains $vcodec)     { $reasons.Add(@('High', "Video codec $(Get-CodecName $vcodec) isn't supported", "Video codec $(Get-CodecName $vcodec)")) }
             if ($MaxBitrateMbps -gt 0 -and $mbps -gt $MaxBitrateMbps) { $reasons.Add(@('High', "Bitrate $mbps Mbps is above $MaxBitrateMbps Mbps", "Bitrate above $MaxBitrateMbps Mbps")) }
 
             $hdr = ''; $imageSubs = @()
@@ -191,8 +205,8 @@ foreach ($sec in @(Get-PlexSections)) {
                 if ($onByDefault.Count -gt 0) { $reasons.Add(@('High', "Image subtitles forced/on by default will be burned in ($names)", 'Image subtitles forced/on by default')) }
                 else { $reasons.Add(@('Medium', "Image subtitles will be burned in if turned on ($names)", 'Image subtitles (if turned on)')) }
             }
-            if ($cont -and $containersL -notcontains $cont)          { $reasons.Add(@('Medium', "Container $($cont.ToUpper()) has to be repackaged", "Container $($cont.ToUpper())")) }
-            if ($acodec -and $audioCodecsL -notcontains $acodec)     { $reasons.Add(@('Low', "Audio $($acodec.ToUpper()) will be converted", "Audio $($acodec.ToUpper())")) }
+            if ($cont -and $containersL -notcontains $cont)          { $reasons.Add(@('Medium', "Container $(Get-CodecName $cont) has to be repackaged", "Container $(Get-CodecName $cont)")) }
+            if ($acodec -and $audioCodecsL -notcontains $acodec)     { $reasons.Add(@('Low', "Audio $(Get-CodecName $acodec) will be converted", "Audio $(Get-CodecName $acodec)")) }
 
             $risk = 'OK'
             foreach ($r in $reasons) { if ($rank[$r[0]] -gt $rank[$risk]) { $risk = $r[0] } }
@@ -206,11 +220,11 @@ foreach ($sec in @(Get-PlexSections)) {
                 Reasons     = (($reasons | Sort-Object { -$rank[$_[0]] } | ForEach-Object { $_[1] }) -join '; ')
                 Kinds       = @($reasons | ForEach-Object { $_[2] })
                 Resolution  = $(if ($height) { "${height}p" } else { '' })
-                VideoCodec  = $vcodec
+                VideoCodec  = $(if ($vcodec) { Get-CodecName $vcodec } else { '' })
                 HDR         = $hdr
                 BitrateMbps = $mbps
-                AudioCodec  = $acodec
-                Container   = $cont
+                AudioCodec  = $(if ($acodec) { Get-CodecName $acodec } else { '' })
+                Container   = $(if ($cont) { Get-CodecName $cont } else { '' })
                 File        = $file
             })
         }

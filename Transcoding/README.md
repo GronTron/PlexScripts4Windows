@@ -8,7 +8,11 @@
 > particular purpose. The author accepts no responsibility or liability for data loss, damage or any other
 > problem that results from using them.
 
-**Tested on:** not yet. These scripts are new and haven't been run against a real Plex server.
+**Tested on:** `Get-TranscodeRisk.ps1` was run against a real Plex Media Server on Windows 10 22H2 (4 libraries,
+about 32,700 files) with `-CheckStreams $false`, set up for a 4K HDR TV with a Chromecast with Google TV (4K). It
+flagged 3,501 High, 33 Medium and 722 Low, matching the codec counts from `Get-LibraryStats.ps1`. After that run, files
+holding two episodes are counted once (15 were listed twice) and codecs are shown by their common names
+(DTS instead of DCA). The full run with HDR and subtitle checks (`-CheckStreams $true`) hasn't been tested yet.
 
 | File | What it does |
 |---|---|
