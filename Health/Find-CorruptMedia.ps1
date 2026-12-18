@@ -275,10 +275,18 @@ Write-Host ("Video files: {0}. Already checked and unchanged: {1}. To check now:
 # ---------------- Check ----------------
 $rows = New-Object System.Collections.Generic.List[object]
 $n = 0
+$finished   = $false
+$reportPath = Join-Path $OutputDir "CorruptMedia_$stamp.csv"
+$lastSave   = Get-Date
 function Save-Cache {
     if (-not $UseCache) { return }
     $cache.GetEnumerator() | ForEach-Object { [pscustomobject]@{ Path = $_.Key; Key = $_.Value } } |
         Export-Csv -LiteralPath $cachePath -NoTypeInformation -Encoding UTF8
+}
+function Save-Report {
+    # Written as problems are found, so stopping the script (Ctrl+C) never loses them.
+    $rows | Sort-Object @{ e = { if ($_.Severity -eq 'Error') { 0 } else { 1 } } }, Problem, Path |
+        Export-Csv -LiteralPath $reportPath -NoTypeInformation -Encoding UTF8
 }
 try {
     foreach ($f in $todo) {
@@ -296,6 +304,7 @@ try {
 
         if ($problems.Count -eq 0) {
             $cache[$f.FullName] = Get-CacheKey $f
+            if (((Get-Date) - $lastSave).TotalSeconds -ge 60) { Save-Cache; $lastSave = Get-Date }
             continue
         }
         if ($cache.ContainsKey($f.FullName)) { $cache.Remove($f.FullName) }
@@ -311,24 +320,27 @@ try {
                 Path        = $f.FullName
             })
         }
-        if ($n % 200 -eq 0) { Save-Cache }
+        Save-Report
     }
+    $finished = $true
 }
 finally {
+    # Runs when the check ends, and also when it's stopped with Ctrl+C.
     Write-Progress -Activity 'Checking video files' -Completed
     Save-Cache
+    Save-Report
+    if (-not $finished) {
+        Write-Warning ("Stopped after {0} of {1} file(s). Problems found so far are in {2}; files that passed are remembered, so the next run carries on." -f $n, $todo.Count, $reportPath)
+    }
 }
 
 # ---------------- Report ----------------
-$reportPath = Join-Path $OutputDir "CorruptMedia_$stamp.csv"
-$rows | Sort-Object @{ e = { if ($_.Severity -eq 'Error') { 0 } else { 1 } } }, Problem, Path |
-    Export-Csv -LiteralPath $reportPath -NoTypeInformation -Encoding UTF8
 
 $errFiles  = @($rows | Where-Object Severity -eq 'Error' | Select-Object -ExpandProperty Path -Unique).Count
 $warnFiles = @($rows | Where-Object Severity -eq 'Warning' | Select-Object -ExpandProperty Path -Unique).Count
 Write-Host ''
 Write-Host '================ Corrupt media check ================' -ForegroundColor Cyan
-Write-Host ("Checked now      : {0} file(s) ({1} check)" -f $todo.Count, $CheckLevel)
+Write-Host ("Checked now      : {0} file(s) ({1} check)" -f $n, $CheckLevel)
 Write-Host ("Errors           : {0} file(s)" -f $errFiles) -ForegroundColor $(if ($errFiles) { 'Red' } else { 'Green' })
 Write-Host ("Warnings         : {0} file(s)" -f $warnFiles) -ForegroundColor $(if ($warnFiles) { 'Yellow' } else { 'Green' })
 $rows | Group-Object Problem | Sort-Object Count -Descending | ForEach-Object { Write-Host ("  {0,-18} {1,6}" -f $_.Name, $_.Count) }

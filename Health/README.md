@@ -15,7 +15,9 @@ warning is ignored, and "changed in the last N days" also counts a file's Create
 to another drive keep their old Modified date (that run missed most recent imports for that reason). A second
 run checked 3,078 recent files in under 7 minutes, skipped the 589 cached from the first, and found 15 files that
 are all zeros from the start and 9 damaged partway through. Zeros partway through are now reported as errors
-("Damaged partway"), not warnings. A full run and the `Decode` level haven't been tested yet.
+("Damaged partway"), not warnings. A `Decode` run was started and stopped partway; it showed that stopping
+lost that run's findings, so problems are now saved to the report as they're found. A full run and a complete
+`Decode` run haven't been tested yet.
 
 **If you see many all-zero or damaged files:** that's the pattern of downloads moved before they finished
 (torrent clients reserve the whole file first and fill it in). Have your download client keep unfinished
@@ -70,6 +72,10 @@ The script runs with no input. Settings are in the `CONFIGURATION` block at the 
 The first run reads every file, so a large library can take a while. Files that pass are remembered in
 `Reports\CorruptMedia_cache.csv`, so later runs only check new or changed files. Delete the cache to check
 everything again.
+
+You can stop a run at any time with Ctrl+C. Problems are written to the report as soon as they're found, and the
+cache is saved at least once a minute and again when you stop, so the next run carries on where it left off.
+Closing the window instead loses at most the last minute of progress.
 
 The report, `CorruptMedia_<time>.csv`, lists errors first. Re-download or replace those files; warnings are
 worth a look but often play fine.
