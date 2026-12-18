@@ -17,6 +17,11 @@ been re-tested in this form.
 Scripts that take finished downloads, rename them with [FileBot](https://www.filebot.net/), and move them
 into the folders Radarr and Sonarr already use for each movie and series, so Plex picks them up with clean names.
 
+**Tested on:** the original, private version of `Filebot-Arr.ps1` was used on a real Plex Media Server on Windows 10
+22H2. The public version (settings block, both passes when no `-Mode` is given, unfinished-download report) was then
+run there with `-Test` on 31 queued downloads: both passes completed without errors, and no unfinished-download
+warnings appeared because the downloads still in progress had no finished video and were skipped as before.
+
 ## Files
 
 | File | What it does |
