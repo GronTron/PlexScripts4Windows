@@ -8,7 +8,14 @@
 > particular purpose. The author accepts no responsibility or liability for data loss, damage or any other
 > problem that results from using them.
 
-**Tested on:** not yet. These scripts are new and haven't been run against a real Plex server.
+**Tested on:**
+
+- `Get-LibraryStats.ps1` was run against a real Plex Media Server on Windows 10 22H2, with four libraries
+  (Movies, TV Shows, 4K Movies, 4K TV Shows), 32,740 files and 39.7 TB. The first run found three bugs: files
+  holding two episodes were counted twice, long-path drive names showed as extra drives, and widescreen films
+  were put a resolution tier too low. All three were fixed, and a second run confirmed the fixes. The copy used
+  for testing differed from this one only in its settings.
+- `Find-UnmatchedItems.ps1` is new and hasn't been run against a real Plex server yet.
 
 | File | What it does |
 |---|---|
@@ -35,6 +42,15 @@ It reads what Plex already knows, without opening any files, so it's quick. The 
 - The largest files and shows
 
 It follows your Windows light/dark setting.
+
+How it counts:
+
+- **Files**, not episodes: a file holding two episodes (`Show - S01E01-E02`) is counted once, so sizes are right.
+  The episode count still includes both.
+- **Resolution** uses Plex's own label (4K, 1080p, 720p, SD), which goes by width as well as height, so a
+  widescreen 1920×800 film counts as 1080p. Files Plex hasn't analyzed show as Unknown.
+- **Drives** are grouped by drive letter (or network share). Free space is shown for local drives only.
+- **Sizes and formats** are what Plex recorded when it last scanned each file; no files are opened.
 
 | Setting | Default | What it is |
 |---|---|---|

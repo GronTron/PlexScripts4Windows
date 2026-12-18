@@ -51,6 +51,9 @@ The script runs with no input. Describe your weakest player in the `CONFIGURATIO
 .\Get-TranscodeRisk.ps1 -CheckStreams $false                       # faster, skips HDR and subtitles
 ```
 
+Resolution uses Plex's own label, which goes by width as well as height, so a widescreen 3840×1600 film counts
+as 4K.
+
 The report, `TranscodeRisk_<time>.csv`, is sorted by risk and lists every reason for each file. The console
 shows the most common reasons, which usually point to one or two fixes: for example, replacing a few 4K
 files, or turning off forced PGS subtitles.

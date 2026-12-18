@@ -14,8 +14,9 @@ PowerShell and batch scripts for managing a Plex library on Windows alongside Ra
 **Tested on:** the original, private versions of these scripts were tested against a real Plex Media Server
 running on Windows 10 22H2. The versions here were then cleaned up and remade for public use (personal paths,
 API keys and tokens removed; settings moved into a configuration block; prompts made optional) and have not
-been re-tested in this form. The scripts in `Health/`, `Transcoding/` and `Library/` are new and haven't been
-tested against a real Plex server yet.
+been re-tested in this form. Of the newer scripts, `Library/Get-LibraryStats.ps1` has been run against the same
+Windows 10 22H2 server and fixed after that test (see the [Library README](Library/README.md)). The others in
+`Health/`, `Transcoding/` and `Library/` haven't been tested against a real Plex server yet.
 
 ## Folders and scripts
 
