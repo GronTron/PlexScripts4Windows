@@ -12,7 +12,11 @@
 about 32,700 files) with `-CheckStreams $false`, set up for a 4K HDR TV with a Chromecast with Google TV (4K). It
 flagged 3,501 High, 33 Medium and 722 Low, matching the codec counts from `Get-LibraryStats.ps1`. After that run, files
 holding two episodes are counted once (15 were listed twice) and codecs are shown by their common names
-(DTS instead of DCA). The full run with HDR and subtitle checks (`-CheckStreams $true`) hasn't been tested yet.
+(DTS instead of DCA). A full run with the HDR and subtitle checks then took about six minutes, checked 32,735
+files once each, and flagged 3,544 High, 299 Medium and 673 Low, including 59 files with image subtitles that are
+forced or on by default and 269 that would be burned in if turned on. It detected Dolby Vision and HDR10
+files, but with an HDR-capable player HDR is never flagged, so how complete HDR detection is hasn't been
+checked yet.
 
 | File | What it does |
 |---|---|
