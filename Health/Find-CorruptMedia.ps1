@@ -7,7 +7,8 @@
 .DESCRIPTION
     Every video file in your library folders is checked:
 
-        Empty file           0 bytes
+        Empty file           0 bytes, and no other copy of that episode/movie (it's missing)
+        Empty leftover       0 bytes, next to a real copy (warning; safe to delete)
         Unreadable           ffprobe can't open it or read its container
         No video stream      the file has no video track
         No duration          ffprobe can't work out how long it is
@@ -144,7 +145,8 @@ $VideoExtensions = '.mkv', '.mp4', '.m4v', '.avi', '.mov', '.wmv', '.ts', '.m2ts
 $skipDirRx = '(?i)[\\/](?:@eaDir|#recycle|#snapshot|\$RECYCLE\.BIN|System Volume Information|Plex Versions|\.Trash[^\\/]*|\.grab)(?:[\\/]|$)'
 
 # ffprobe messages that don't affect playback (e.g. an MP4 chapter list pointing at a missing track).
-$harmlessRx = '(?i)Referenced QT chapter track not found'
+# MP3 "Header missing" is common in old AVI rips and only means a tiny blip at most.
+$harmlessRx = '(?i)Referenced QT chapter track not found|\[mp3(float)? @ [0-9a-fx]+\] Header missing'
 # ffmpeg messages from its output stage during decode checks, not from the file.
 $harmlessDecodeRx = '(?i)^\s*\[null @|non monotonically increasing dts'
 
@@ -180,7 +182,16 @@ function Test-MediaFile([IO.FileInfo]$f) {
     # Returns a list of problems: @{ Severity; Problem; Details; Duration }
     $problems = New-Object System.Collections.Generic.List[object]
     if ($f.Length -eq 0) {
-        $problems.Add(@{ Severity = 'Error'; Problem = 'Empty file'; Details = '0 bytes' }); return $problems
+        # A 0-byte file next to a real copy of the same episode/movie is a leftover: safe to delete.
+        $code = [regex]::Match($f.Name, '(?i)S\d+E\d+').Value
+        $siblings = @(Get-ChildItem -LiteralPath $f.DirectoryName -File -ErrorAction SilentlyContinue | Where-Object {
+            $_.FullName -ne $f.FullName -and $_.Length -gt 0 -and $VideoExtensions -contains $_.Extension.ToLowerInvariant() -and
+            (-not $code -or $_.Name -match ('(?i)' + [regex]::Escape($code) + '(?!\d)')) })
+        if ($siblings.Count -gt 0) {
+            $problems.Add(@{ Severity = 'Warning'; Problem = 'Empty leftover'; Details = "0 bytes; a real copy is next to it: $($siblings[0].Name)" })
+        }
+        else { $problems.Add(@{ Severity = 'Error'; Problem = 'Empty file'; Details = '0 bytes and no other copy - this title is missing' }) }
+        return $problems
     }
     if (-not $ffprobe) { return $problems }
 
@@ -204,9 +215,19 @@ function Test-MediaFile([IO.FileInfo]$f) {
     if ($video.Count -eq 0) { $problems.Add(@{ Severity = 'Error'; Problem = 'No video stream'; Details = '' }) }
     if ($duration -le 0)    { $problems.Add(@{ Severity = 'Error'; Problem = 'No duration'; Details = 'ffprobe could not work out the length' }) }
     elseif ($video.Count -gt 0) {
+        # Bits per pixel per frame, so a 240p cartoon at 120 kbps is fine but a 1080p film at 300 kbps isn't.
         $kbps = ($f.Length * 8 / 1000) / $duration
-        if ($kbps -lt 150) {
-            $problems.Add(@{ Severity = 'Error'; Problem = 'Too small'; Details = ("{0:N0} kbps over {1:N0} min - probably cut off" -f $kbps, ($duration / 60)) })
+        $v0 = $video[0]
+        $w = 0; $h = 0; [void][int]::TryParse([string]$v0.width, [ref]$w); [void][int]::TryParse([string]$v0.height, [ref]$h)
+        $fps = 0.0
+        $rate = [string]$v0.avg_frame_rate; if (-not $rate -or $rate -eq '0/0') { $rate = [string]$v0.r_frame_rate }
+        if ($rate -match '^(\d+)/(\d+)$' -and [double]$Matches[2] -gt 0) { $fps = [double]$Matches[1] / [double]$Matches[2] }
+        if ($fps -le 0 -or $fps -gt 120) { $fps = 24 }
+        $tooSmall = $false
+        if ($w -gt 0 -and $h -gt 0) { $tooSmall = ($kbps * 1000 / ($w * $h * $fps)) -lt 0.01 }
+        else { $tooSmall = $kbps -lt 150 }
+        if ($tooSmall) {
+            $problems.Add(@{ Severity = 'Error'; Problem = 'Too small'; Details = ("{0:N0} kbps for {1}x{2} over {3:N0} min - probably cut off" -f $kbps, $w, $h, ($duration / 60)) })
         }
     }
     if ($audio.Count -eq 0) { $problems.Add(@{ Severity = 'Warning'; Problem = 'No audio stream'; Details = '' }) }

@@ -20,7 +20,12 @@ lost that run's findings, so problems are now saved to the report as they're fou
 after 183 files, confirmed that: it saved its partial report and cache and printed where they were. It flagged 39
 files, but 38 were ffmpeg timestamp messages from its own output stage, not faults in the files (whole seasons that
 play fine), so those are now ignored; the one real find was a movie with zeros 5.5 GB in, which the Quick check
-can't see. A full run and a complete `Decode` run haven't been tested yet.
+can't see. A full Quick run then checked the remaining 29,421 files (33,012 in all) in 1 hour 17 minutes. Its
+findings were checked against the Plex library: the 208 unreadable, 94 damaged and 30 no-audio/no-video files are all
+in Plex, and of 286 empty files, 198 were leftovers next to a good copy and 88 were titles with no other copy. Two
+kinds of false alarm were fixed after that run: "Too small" now allows for resolution (86 low-bitrate 240p cartoons
+were flagged), and MP3 "Header missing" messages from old AVI rips are ignored (64 rows). Empty files next to a real
+copy are now reported separately as "Empty leftover" warnings. A complete `Decode` run hasn't been tested yet.
 
 **If you see many all-zero or damaged files:** that's the pattern of downloads moved before they finished
 (torrent clients reserve the whole file first and fill it in). Have your download client keep unfinished
@@ -34,15 +39,16 @@ downloads in a separate folder from the one FileBot, Radarr or Sonarr import fro
 
 | Problem | Severity | Meaning |
 |---|---|---|
-| Empty file | Error | 0 bytes |
+| Empty file | Error | 0 bytes, and no other copy of that episode or movie in the folder: the title is missing |
+| Empty leftover | Warning | 0 bytes, next to a real copy of the same episode or movie: safe to delete |
 | Unreadable | Error | ffprobe can't open the file or read its container |
 | No video stream | Error | The file has no video track |
 | No duration | Error | ffprobe can't work out how long it is |
-| Too small | Error | Far fewer bytes than its length needs, usually a cut-off download |
+| Too small | Error | Far fewer bytes than its length and resolution need, usually a cut-off download (a 240p cartoon at 120 kbps is fine; a 1080p film at 300 kbps isn't) |
 | Damaged partway | Error | A run of zeros or a broken header partway through the file, usually a download that was moved before it finished |
 | Decode errors | Error | `Decode` level only: errors decoding the first or last seconds of video |
 | No audio stream | Warning | The file has no audio track |
-| Container errors | Warning | ffprobe opened it but reported other problems. Harmless messages (an MP4 chapter list pointing at a missing track) are ignored |
+| Container errors | Warning | ffprobe opened it but reported other problems. Harmless messages (an MP4 chapter list pointing at a missing track, MP3 "Header missing" in old AVI rips) are ignored |
 
 ## Requirements
 
