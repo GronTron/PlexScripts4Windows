@@ -1,0 +1,2 @@
+cd C:\Program Files\Filebot
+filebot -rename -r "E:\Downloads\TV" --db TheMovieDB::TV -non-strict --action move --output "G:\TV" --format "{n}\{'Season '+s}\{n} - {s00e00} - {t} {[vf]-[vs]-[vc]}"

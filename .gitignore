@@ -1,0 +1,8 @@
+# Keep secrets and local data out of the repo
+*.psm
+*.ovpn
+*.reg
+*.csv
+*.log
+*.local.ps1
+secrets*

@@ -1,0 +1,2 @@
+cd C:\Program Files\Filebot
+filebot -rename -r "E:\Downloads\Movies" --db TheMovieDB -non-strict --action move --output "H:\Movies" --format "{plex} - [{vf} {vs}]"
