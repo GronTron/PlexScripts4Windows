@@ -6,28 +6,29 @@ PowerShell and batch scripts for managing a Plex library on Windows alongside Ra
 
 | Path | What it does |
 |---|---|
-| [`FileBot/`](FileBot/) | Renames finished downloads with FileBot and moves them into the matching Radarr/Sonarr folders. See the [FileBot README](FileBot/README.md). |
+| [`FileBot/`](FileBot/) | Renames finished downloads with FileBot and moves them into the matching Radarr/Sonarr folders. |
+| [`Duplicates/`](Duplicates/) | Finds duplicate movies and episodes, keeps the best copy, and safely removes the rest. |
+| [`Subtitles/`](Subtitles/) | Removes external subtitle files that aren't in the languages you keep. |
+| [`Surround/`](Surround/) | Finds media without surround audio your sound system can decode, asks Radarr for better copies, and removes files with no usable audio. |
+| [`Sync/`](Sync/) | Checks that Radarr/Sonarr point at the same folders Plex uses, and fixes mismatches. |
 | `Remove-EmptyFolders.ps1` | Removes folders under your library roots that contain no video files. Set your library folders in `$Path` at the top (or pass `-Path`), and run with `-WhatIf` to preview. |
 | `legacy/` | Older one-liners kept for reference. |
 
+Each folder has its own README with setup and usage.
+
 ## Setting it up for your server
 
-Every script keeps its paths, addresses and keys in a `CONFIGURATION` block at the top. Edit those values to
-match your server; you can also pass any of them as parameters for a one-off run. The defaults are just the
-author's setup (`E:\Downloads\...`, `G:\TV` and so on).
+Nothing is tied to one server. Library folders, addresses and keys are parameters: the FileBot scripts
+and `Remove-EmptyFolders.ps1` keep them in a `CONFIGURATION` block at the top (the defaults are just the
+author's setup, like `E:\Downloads\...` and `G:\TV`), and the other scripts take them on the command line,
+e.g. `-Path 'D:\Media\Movies'`.
 
 ## Keys and tokens
 
 Never commit real Radarr/Sonarr API keys or your Plex token. Scripts read keys from the apps' own config
 files where possible; otherwise paste them in locally or pass them as parameters.
 
-## Sync-ArrPathsWithPlex.ps1
+## Safety
 
-Not in the repo yet. Example usage:
-
-```powershell
-.\Sync-ArrPathsWithPlex.ps1 -PlexUrl http://127.0.0.1:32400 -PlexToken <PLEX_TOKEN> `
-  -RadarrUrl http://127.0.0.1:7878 -RadarrApiKey <RADARR_API_KEY> `
-  -SonarrUrl http://127.0.0.1:8989 -SonarrApiKey <SONARR_API_KEY> `
-  -PlexLibrary 'Movies','TV Shows' -RescanFirst -Fix -WhatIf
-```
+Every script that removes or changes anything has a preview mode (`-WhatIf`, `-Test`, or running without
+`-Delete`/`-Search`/`-Fix`). Run the preview first.

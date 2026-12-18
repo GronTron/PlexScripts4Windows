@@ -1,0 +1,97 @@
+<#
+  Radarr-SearchNoSurround.ps1
+  Takes the Plex_NoSurround.csv made by Plex-FindNoSurround.ps1, finds those movies in Radarr,
+  and (only when you add -Search) tells Radarr to search for a better copy of each one.
+
+  Step 1 - preview only (changes nothing):
+      powershell -ExecutionPolicy Bypass -File .\Radarr-SearchNoSurround.ps1
+  Step 2 - actually start the searches:
+      powershell -ExecutionPolicy Bypass -File .\Radarr-SearchNoSurround.ps1 -Search
+
+  Options:
+      -Radarr http://localhost:7878   your Radarr address (default shown)
+      -ApiKey XXXX                    only if it can't read it automatically (Radarr > Settings > General)
+      -Csv path\to\file.csv           if the CSV isn't on your Desktop
+
+  NOTE: Radarr only grabs a new copy if your quality profile rates it higher than the file you have.
+  Add Custom Formats in Radarr that score surround audio (DD, DD+, TrueHD, DTS) higher, or it won't upgrade.
+#>
+param(
+    [string]$Csv = (Join-Path ([Environment]::GetFolderPath("Desktop")) "Plex_NoSurround.csv"),
+    [string]$Radarr = "http://localhost:7878",
+    [string]$ApiKey,
+    [switch]$Search
+)
+$ErrorActionPreference = "Stop"
+
+if (-not (Test-Path $Csv)) { Write-Host "Can't find $Csv - run Plex-FindNoSurround.ps1 first." -ForegroundColor Red; exit 1 }
+
+# Radarr on Windows keeps its API key here - read it automatically
+if (-not $ApiKey) {
+    foreach ($cfg in @("C:\ProgramData\Radarr\config.xml", "$env:LOCALAPPDATA\Radarr\config.xml")) {
+        if (Test-Path $cfg) { $ApiKey = ([xml](Get-Content $cfg -Raw)).Config.ApiKey; break }
+    }
+}
+if (-not $ApiKey) { Write-Host "Couldn't find your Radarr API key. Re-run with -ApiKey (Radarr > Settings > General)." -ForegroundColor Red; exit 1 }
+$headers = @{ "X-Api-Key" = $ApiKey }
+
+function Norm([string]$s) { return (($s.ToLower()) -replace "[^a-z0-9]", "") }
+
+Write-Host "Loading movies from Radarr..." -ForegroundColor Cyan
+$movies = @(Invoke-RestMethod -UseBasicParsing -Uri "$Radarr/api/v3/movie" -Headers $headers)
+
+$byTitle = @{}; $byFile = @{}; $byFolder = @{}
+foreach ($m in $movies) {
+    $byTitle["$(Norm $m.title)|$($m.year)"] = $m
+    if ($m.originalTitle) { $byTitle["$(Norm $m.originalTitle)|$($m.year)"] = $m }
+    if ($m.path) { $byFolder[$m.path.TrimEnd('\').ToLower()] = $m }
+    if ($m.hasFile -and $m.movieFile.path) { $byFile[$m.movieFile.path.ToLower()] = $m }
+}
+
+$matched = @{}; $notFound = @()
+foreach ($row in (Import-Csv $Csv)) {
+    if ($row.Title -match " S\d+E\d+ ") { continue }          # TV episode - that's Sonarr, not Radarr
+    $m = $null
+    $file = ([string]$row.File).ToLower()
+    if ($file -and $byFile.ContainsKey($file)) { $m = $byFile[$file] }
+    if (-not $m -and $file) {
+        $folder = (Split-Path $file -Parent).TrimEnd('\')
+        if ($byFolder.ContainsKey($folder)) { $m = $byFolder[$folder] }
+    }
+    if (-not $m -and $row.Title -match '^(.*) \((\d{4})\)$') {
+        $key = "$(Norm $Matches[1])|$($Matches[2])"
+        if ($byTitle.ContainsKey($key)) { $m = $byTitle[$key] }
+    }
+    if ($m) {
+        if (-not $matched.ContainsKey($m.id)) {
+            $matched[$m.id] = [pscustomobject]@{ Id = $m.id; Movie = "$($m.title) ($($m.year))"; Monitored = $m.monitored; Problem = $row.Problem }
+        }
+    } else { $notFound += $row.Title }
+}
+
+$list = @($matched.Values | Sort-Object Movie)
+Write-Host ""
+Write-Host "Found $($list.Count) of the movies in Radarr:" -ForegroundColor Green
+$list | Format-Table Movie, Problem, Monitored -AutoSize | Out-String -Width 200 | Write-Host
+
+$unmon = @($list | Where-Object { -not $_.Monitored })
+if ($unmon.Count) { Write-Host "$($unmon.Count) of these are UNMONITORED in Radarr - Radarr may skip them. Turn monitoring on for them first." -ForegroundColor Yellow }
+if ($notFound.Count) {
+    Write-Host "$($notFound.Count) movies weren't found in Radarr (not added there, or the name differs):" -ForegroundColor Yellow
+    $notFound | Sort-Object -Unique | ForEach-Object { Write-Host "  $_" }
+}
+
+if (-not $Search) {
+    Write-Host ""
+    Write-Host "Preview only - nothing was changed. Re-run with -Search to start the searches." -ForegroundColor Cyan
+    exit 0
+}
+
+$ids = @($list | ForEach-Object { $_.Id })
+for ($i = 0; $i -lt $ids.Count; $i += 50) {
+    $batch = $ids[$i..([Math]::Min($i + 49, $ids.Count - 1))]
+    $body = @{ name = "MoviesSearch"; movieIds = @($batch) } | ConvertTo-Json -Compress
+    Invoke-RestMethod -UseBasicParsing -Method Post -Uri "$Radarr/api/v3/command" -Headers $headers -ContentType "application/json" -Body $body | Out-Null
+}
+Write-Host ""
+Write-Host "Asked Radarr to search for $($ids.Count) movies. Watch progress in Radarr > Activity / System > Tasks." -ForegroundColor Green
