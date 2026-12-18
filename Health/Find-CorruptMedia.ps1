@@ -60,7 +60,7 @@ param(
     # Full path to ffprobe.exe if it isn't on PATH. Empty = find it (ffmpeg.exe is looked for next to it).
     [string]$FFprobePath     = '',
 
-    # Only check files changed in the last this many days. 0 = check everything.
+    # Only check files added or changed in the last this many days. 0 = check everything.
     [int]$ChangedInLastDays  = 0,
 
     # Remember files that passed, and skip them next time unless they change.
@@ -139,6 +139,9 @@ $VideoExtensions = '.mkv', '.mp4', '.m4v', '.avi', '.mov', '.wmv', '.ts', '.m2ts
 # Folders never checked (NAS recycle bins, Synology thumbnails, Plex optimized versions).
 $skipDirRx = '(?i)[\\/](?:@eaDir|#recycle|#snapshot|\$RECYCLE\.BIN|System Volume Information|Plex Versions|\.Trash[^\\/]*|\.grab)(?:[\\/]|$)'
 
+# ffprobe messages that don't affect playback (e.g. an MP4 chapter list pointing at a missing track).
+$harmlessRx = '(?i)Referenced QT chapter track not found'
+
 function Invoke-Tool([string]$Exe, [string]$Arguments) {
     # Runs ffprobe/ffmpeg, returns exit code + output, and stops it after $TimeoutSeconds.
     $psi = New-Object System.Diagnostics.ProcessStartInfo
@@ -201,7 +204,9 @@ function Test-MediaFile([IO.FileInfo]$f) {
         }
     }
     if ($audio.Count -eq 0) { $problems.Add(@{ Severity = 'Warning'; Problem = 'No audio stream'; Details = '' }) }
-    if ($r.Err.Trim())      { $problems.Add(@{ Severity = 'Warning'; Problem = 'Container errors'; Details = (Get-FirstLine $r.Err) }) }
+    # Messages that don't affect playback are ignored.
+    $errLines = @(($r.Err -split "`r?`n") | Where-Object { $_.Trim() -and $_ -notmatch $harmlessRx })
+    if ($errLines.Count -gt 0) { $problems.Add(@{ Severity = 'Warning'; Problem = 'Container errors'; Details = (Get-FirstLine ($errLines -join "`n")) }) }
 
     if ($CheckLevel -eq 'Decode' -and $ffmpeg -and $video.Count -gt 0 -and $duration -gt 0) {
         $start = Invoke-Tool $ffmpeg "-hide_banner -nostdin -v error -t $DecodeSeconds -i $q -map 0:v:0 -f null -"
@@ -234,7 +239,9 @@ foreach ($root in $Path) {
 }
 if ($ChangedInLastDays -gt 0) {
     $since = (Get-Date).AddDays(-$ChangedInLastDays)
-    $files = @($files | Where-Object { $_.LastWriteTime -ge $since })
+    # The newer of Modified and Created: a file moved to another drive (e.g. by FileBot or Radarr) keeps its
+    # old Modified date but gets a new Created date.
+    $files = @($files | Where-Object { $_.LastWriteTime -ge $since -or $_.CreationTime -ge $since })
 }
 
 # Cache of files that passed: Path -> "size|ticks|level"

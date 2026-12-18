@@ -8,7 +8,12 @@
 > particular purpose. The author accepts no responsibility or liability for data loss, damage or any other
 > problem that results from using them.
 
-**Tested on:** not yet. These scripts are new and haven't been run against a real Plex server.
+**Tested on:** `Find-CorruptMedia.ps1` was run against a real Plex Media Server on Windows 10 22H2 with
+`-ChangedInLastDays 30` (603 files, Quick check, 1 minute 12 seconds). It found 5 empty files, 2 unreadable
+files and 2 files damaged partway through, all confirmed by their details. After that run, a harmless MP4 chapter
+warning is ignored, and "changed in the last N days" also counts a file's Created date, because files moved
+to another drive keep their old Modified date (that run missed most recent imports for that reason). A full run
+and the `Decode` level haven't been tested yet.
 
 | File | What it does |
 |---|---|
@@ -43,7 +48,7 @@ The script runs with no input. Settings are in the `CONFIGURATION` block at the 
 | `$CheckLevel` | `Quick` | `Quick` reads each file's header; `Decode` also decodes the start and end (slower, catches truncation) |
 | `$DecodeSeconds` | `10` | Seconds decoded at each end with `Decode` |
 | `$FFprobePath` | empty | Path to `ffprobe.exe` if it isn't on PATH |
-| `$ChangedInLastDays` | `0` | Only check files changed recently. 0 = all |
+| `$ChangedInLastDays` | `0` | Only check files added or changed recently (newer of Created and Modified). 0 = all |
 | `$UseCache` | `$true` | Skip files that passed before and haven't changed |
 | `$TimeoutSeconds` | `120` | Give up on one file after this long |
 | `$OutputDir` | `Reports` next to the script | Where the report and cache go |
