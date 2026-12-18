@@ -20,8 +20,10 @@
   shortened subtitles, and festival-vs-release years were flagged even when Radarr confirmed the match. The
   title comparison was rewritten, year and title checks now trust Radarr/Sonarr, and two checks were added
   (merged titles and folders that were never renamed). Replaying that test's rows through the new comparison
-  cut the title rows from 53 to 18, most of which are now reported by the new checks instead. This updated
-  version hasn't been re-run on the server yet.
+  cut the title rows from 53 to 18, most of which are now reported by the new checks instead. A second run
+  found two more bugs: Radarr/Sonarr lists were read as a single item on Windows PowerShell 5.1, so their
+  confirmation never worked, and joined-up spellings ("Puppetmaster", "1114" for "11:14") were flagged again.
+  Both are fixed; this version hasn't been re-run on the server yet.
 
 | File | What it does |
 |---|---|

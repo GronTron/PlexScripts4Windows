@@ -50,7 +50,9 @@ $headers = @{ "X-Api-Key" = $ApiKey }
 function Norm([string]$s) { return (($s.ToLower()) -replace "[^a-z0-9]", "") }
 
 Write-Host "Loading movies from Radarr..." -ForegroundColor Cyan
-$movies = @(Invoke-RestMethod -UseBasicParsing -Uri "$Radarr/api/v3/movie" -Headers $headers)
+# Windows PowerShell 5.1 returns a JSON array as ONE object; assigning it first and then @() unrolls it.
+$response = Invoke-RestMethod -UseBasicParsing -Uri "$Radarr/api/v3/movie" -Headers $headers
+$movies = @($response)
 
 $byTitle = @{}; $byFile = @{}; $byFolder = @{}
 foreach ($m in $movies) {

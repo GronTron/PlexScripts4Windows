@@ -509,7 +509,9 @@ function New-ReportRow($Item, [int]$GroupId, [string]$GroupType, [string]$Action
 
 function Invoke-ArrApi([string]$baseUrl, [string]$apiKey, [string]$endpoint) {
     $uri = $baseUrl.TrimEnd('/') + '/api/v3/' + $endpoint
-    return Invoke-RestMethod -Uri $uri -Headers @{ 'X-Api-Key' = $apiKey } -Method Get -TimeoutSec 300
+    # Windows PowerShell 5.1 returns a JSON array as ONE object; writing the items out one by one unrolls it.
+    $r = Invoke-RestMethod -Uri $uri -Headers @{ 'X-Api-Key' = $apiKey } -Method Get -TimeoutSec 300
+    foreach ($x in @($r)) { $x }
 }
 
 function Convert-ArrPath([string]$p) {

@@ -112,7 +112,9 @@ function Invoke-Plex([string]$rel) {
     return $r
 }
 function Invoke-Arr([string]$base, [string]$key, [string]$endpoint) {
-    return Invoke-RestMethod -UseBasicParsing -TimeoutSec 600 -Uri ($base.TrimEnd('/') + '/api/v3/' + $endpoint) -Headers @{ 'X-Api-Key' = $key }
+    # Windows PowerShell 5.1 returns a JSON array as ONE object; writing the items out one by one unrolls it.
+    $r = Invoke-RestMethod -UseBasicParsing -TimeoutSec 600 -Uri ($base.TrimEnd('/') + '/api/v3/' + $endpoint) -Headers @{ 'X-Api-Key' = $key }
+    foreach ($x in @($r)) { $x }
 }
 function Get-PathKey([string]$p) {
     if (-not $p) { return '' }
@@ -182,6 +184,9 @@ function Test-TitleAlike([string]$a, [string]$b) {
     # Alike when most words of the shorter title appear in the other one.
     $wa = @(Get-TitleWords $a); $wb = @(Get-TitleWords $b)
     if ($wa.Count -eq 0 -or $wb.Count -eq 0) { return $true }
+    # Joined up, so "Puppetmaster" = "Puppet Master" and "1114" = "11:14" (Windows can't put ':' in folder names).
+    $ga = -join $wa; $gb = -join $wb
+    if ($ga -eq $gb -or ($ga.Length -ge 4 -and $gb.Contains($ga)) -or ($gb.Length -ge 4 -and $ga.Contains($gb))) { return $true }
     $common = @($wa | Where-Object { $wb -contains $_ }).Count
     return (($common / [Math]::Min($wa.Count, $wb.Count)) -ge 0.75)
 }
