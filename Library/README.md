@@ -15,7 +15,13 @@
   holding two episodes were counted twice, long-path drive names showed as extra drives, and widescreen films
   were put a resolution tier too low. All three were fixed, and a second run confirmed the fixes. The copy used
   for testing differed from this one only in its settings.
-- `Find-UnmatchedItems.ps1` is new and hasn't been run against a real Plex server yet.
+- `Find-UnmatchedItems.ps1` was run against the same server (6,799 movies, 448 shows, with Radarr and Sonarr).
+  It worked, but most "title differs" rows were false alarms from accents, II/2/Two-style numbering and
+  shortened subtitles, and festival-vs-release years were flagged even when Radarr confirmed the match. The
+  title comparison was rewritten, year and title checks now trust Radarr/Sonarr, and two checks were added
+  (merged titles and folders that were never renamed). Replaying that test's rows through the new comparison
+  cut the title rows from 53 to 18, most of which are now reported by the new checks instead. This updated
+  version hasn't been re-run on the server yet.
 
 | File | What it does |
 |---|---|
@@ -74,13 +80,18 @@ Writes `UnmatchedItems_<time>.csv`. Each row says what's wrong and how to fix it
 | High | Unmatched in Plex | Plex has no online match |
 | High | Plex and Radarr/Sonarr disagree | The same folder is a different title in Radarr or Sonarr (different TMDb/IMDb/TVDb ID) |
 | High | Folder ID tag differs | The folder name's `{tmdb-…}`, `{imdb-…}` or `{tvdb-…}` tag isn't the ID Plex matched |
+| High | Different titles merged into one item | One Plex item is made of folders with different titles or years, e.g. "Scrubs (2001)" + "Scrubs (2026)" |
 | Medium | Year differs from folder | e.g. folder "Dune (2021)" but Plex says 1984 |
-| Medium | Title differs from folder | Folder name and Plex title don't resemble each other (only checked when Radarr/Sonarr can't confirm the match) |
+| Medium | Title differs from folder | Folder name and Plex title don't resemble each other. Accents, numbering (II / 2 / Two) and small words like "the" or "part" are ignored |
 | Low | Legacy Plex agent | Matched with an old agent; the current Plex agents are more reliable |
 | Low | No IMDb/TMDb/TVDb IDs | Matched, but without IDs other apps can use |
+| Low | Folder not renamed | Still named like a download (`Movie.2002.2160p.BluRay…`), or a `Season 1` folder with no show folder above it |
 
-Title checks can flag correct matches with translated or very different titles. Those rows say to ignore
-them if Plex is right.
+Year and title differences are only reported when Radarr/Sonarr can't confirm the match: if they agree with
+Plex on the ID, a different folder name is just naming.
+
+Title checks still flag correct matches with alternate or translated titles (e.g. "D-Tox" / "Eye See You").
+Those rows say to ignore them if Plex is right.
 
 | Setting | Default | What it is |
 |---|---|---|

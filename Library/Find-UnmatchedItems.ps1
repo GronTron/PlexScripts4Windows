@@ -12,9 +12,15 @@
                 disagree                   Sonarr (different TMDb/IMDb/TVDb ID)
         High    Folder ID tag differs      the folder name has an ID tag ({tmdb-123}, {imdb-tt123},
                                            {tvdb-123}) that isn't the ID Plex matched
+        High    Different titles merged    one Plex item is made of folders with different titles or
+                into one item              years, e.g. "Scrubs (2001)" + "Scrubs (2026)"
         Medium  Year differs from folder   e.g. folder "Dune (2021)" but Plex says 1984
         Medium  Title differs from folder  the folder name and Plex title don't resemble each other
-                                           (only checked when Radarr/Sonarr can't confirm the match)
+                                           (year and title are only checked when Radarr/Sonarr can't
+                                           confirm the match; accents, II/2/Two and small words are
+                                           ignored)
+        Low     Folder not renamed         still named like a download, or a "Season 1" folder with no
+                                           show folder above it
         Low     Legacy Plex agent          matched with an old agent; Plex's current agents are
                                            more reliable
         Low     No IMDb/TMDb/TVDb IDs      matched, but without IDs other apps can use
@@ -149,10 +155,35 @@ function Get-IdsFromGuids([string[]]$guids) {
 function Format-Ids($ids) {
     return (@(foreach ($k in 'imdb', 'tmdb', 'tvdb') { if ($ids[$k]) { "${k}:$($ids[$k])" } }) -join ' ')
 }
-function Get-TitleKey([string]$t) {
-    $t = ([string]$t).ToLowerInvariant() -replace '&', 'and'
-    $t = $t -replace '^(the|a|an)\s+', ''
-    return ($t -replace '[^\p{L}\p{N}]', '')
+$numberWords = @{ one = '1'; two = '2'; three = '3'; four = '4'; five = '5'; six = '6'; seven = '7'; eight = '8'; nine = '9'; ten = '10'
+    eleven = '11'; twelve = '12'; thirteen = '13'; twenty = '20'; first = '1'; second = '2'; third = '3'; fourth = '4'; fifth = '5'; thirteenth = '13'
+    ii = '2'; iii = '3'; iv = '4'; vi = '6'; vii = '7'; viii = '8'; ix = '9' }
+$stopWords = @('the', 'a', 'an', 'of', 'and', 'part', 'vol', 'volume', 'episode', 'chapter')
+function Get-TitleWords([string]$t) {
+    # The words of a title, made comparable: no accents (Deja Vu = Déjà Vu), numbers as digits
+    # (II = 2 = Two, 13th = Thirteenth), and small words like "the", "part", "volume" left out.
+    $t = ([string]$t).ToLowerInvariant() -replace '\((19|20)\d{2}\)', ' '
+    $t = $t.Replace([string][char]0xE6, 'ae').Replace([string][char]0x153, 'oe').Replace([string][char]0xDF, 'ss').Replace([string][char]0xB2, ' 2').Replace([string][char]0xB3, ' 3').Replace('&', ' and ')
+    $t = $t -replace ('[' + [char]0x27 + [char]0x2019 + [char]0x60 + ']'), ''   # apostrophes: Philosopher's = Philosophers
+    $sb = New-Object Text.StringBuilder
+    foreach ($ch in $t.Normalize([Text.NormalizationForm]::FormD).ToCharArray()) {
+        if ([Globalization.CharUnicodeInfo]::GetUnicodeCategory($ch) -ne [Globalization.UnicodeCategory]::NonSpacingMark) { [void]$sb.Append($ch) }
+    }
+    $words = New-Object System.Collections.Generic.List[string]
+    foreach ($w in ($sb.ToString() -split '[^\p{L}\p{N}]+')) {
+        if (-not $w -or $stopWords -contains $w) { continue }
+        if ($numberWords.ContainsKey($w)) { $w = $numberWords[$w] }
+        elseif ($w -match '^(\d+)(st|nd|rd|th)$') { $w = $Matches[1] }
+        if (-not $words.Contains($w)) { $words.Add($w) }
+    }
+    return $words.ToArray()
+}
+function Test-TitleAlike([string]$a, [string]$b) {
+    # Alike when most words of the shorter title appear in the other one.
+    $wa = @(Get-TitleWords $a); $wb = @(Get-TitleWords $b)
+    if ($wa.Count -eq 0 -or $wb.Count -eq 0) { return $true }
+    $common = @($wa | Where-Object { $wb -contains $_ }).Count
+    return (($common / [Math]::Min($wa.Count, $wb.Count)) -ge 0.75)
 }
 function Get-NameInfo([string]$name, [bool]$isFile) {
     # Title, year and ID tags from a folder or file name such as
@@ -296,6 +327,33 @@ foreach ($it in $items) {
         elseif ($compared) { $arrConfirmed = $true }
     }
 
+    # One Plex item whose folders have different titles or years: Plex merged them.
+    $own = @($it.Folders | Where-Object { $it.Roots -notcontains (Get-PathKey $_) })
+    if ($own.Count -gt 1) {
+        $infos = @($own | ForEach-Object { Get-NameInfo (Get-Leaf $_) $false })
+        $merged = $false
+        for ($i = 1; $i -lt $infos.Count; $i++) {
+            if (-not (Test-TitleAlike $infos[0].Title $infos[$i].Title)) { $merged = $true }
+            elseif ($infos[0].Year -gt 0 -and $infos[$i].Year -gt 0 -and [Math]::Abs($infos[0].Year - $infos[$i].Year) -gt $YearTolerance) { $merged = $true }
+        }
+        if ($merged) {
+            $fixMerge = if ($it.Kind -eq 'Movie') { 'Plex: open the movie > ... > Split Apart, then use Fix Match on the part that is wrong.' }
+                        else { "Plex can't split a show: give each show its own correctly named folder (e.g. 'Show (2026)'), then use Fix Match on the wrong one, or remove its folder from the library and scan again." }
+            Add-Row 'High' 'Different titles merged into one item' $it ("Plex shows these folders as one {0}: {1}" -f $it.Kind.ToLowerInvariant(), (($own | ForEach-Object { Get-Leaf $_ }) -join ' + ')) $fixMerge
+            continue
+        }
+    }
+
+    # Folders still named like a download, or named "Season 1" with no show folder above them.
+    $junkRx = '(?i)\b(2160p|1080p|720p|480p|x26[45]|h\.?26[45]|hevc|blu-?ray|web-?dl|webrip|remux|uhd|hdr10?|atmos)\b'
+    $badNames = @($own | Where-Object { $leaf = Get-Leaf $_
+        $leaf -match '(?i)^(season \d+|series \d+|specials|movie|sample|movie and sample|extras|featurettes)$' -or ($leaf -match $junkRx -and $leaf -notmatch '\((19|20)\d{2}\)') })
+    if ($badNames.Count -gt 0) {
+        Add-Row 'Low' 'Folder not renamed' $it ("Folder name doesn't look like 'Title (Year)': {0}" -f (($badNames | ForEach-Object { Get-Leaf $_ }) -join ', ')) `
+            'Move or rename it to Title (Year) - e.g. with Rename/Organize in Radarr or Sonarr, or with FileBot - then scan the library.'
+        continue
+    }
+
     # Folder names
     if (-not $CheckFolderNames) { continue }
     $names = @()
@@ -315,19 +373,14 @@ foreach ($it in $items) {
                 $flagged['id'] = $true
             }
         }
-        if ($ni.Year -gt 0 -and $it.Year -gt 0 -and [Math]::Abs($ni.Year - $it.Year) -gt $YearTolerance -and -not $flagged['year']) {
+        # When Radarr/Sonarr confirm the match, a different year in the folder name is only naming (festival vs release year).
+        if (-not $arrConfirmed -and $ni.Year -gt 0 -and $it.Year -gt 0 -and [Math]::Abs($ni.Year - $it.Year) -gt $YearTolerance -and -not $flagged['year']) {
             Add-Row 'Medium' 'Year differs from folder' $it ("'{0}' says {1}, Plex says {2}." -f $nm[0], $ni.Year, $it.Year) "If Plex is wrong: $fixMatch If the folder is wrong, rename it."
             $flagged['year'] = $true
         }
         if (-not $arrConfirmed -and $ni.Title -and -not $flagged['title']) {
-            $fk = Get-TitleKey $ni.Title
-            $pk = Get-TitleKey $it.Title
-            $ok = Get-TitleKey $it.OriginalTitle
-            $alike = $false
-            foreach ($cand in @($pk, $ok)) {
-                if ($cand -and $fk -and ($fk.Contains($cand) -or $cand.Contains($fk))) { $alike = $true }
-            }
-            if ($fk.Length -ge 3 -and -not $alike) {
+            $alike = (Test-TitleAlike $ni.Title $it.Title) -or ($it.OriginalTitle -and (Test-TitleAlike $ni.Title $it.OriginalTitle))
+            if (-not $alike) {
                 Add-Row 'Medium' 'Title differs from folder' $it ("'{0}' doesn't look like '{1}'." -f $nm[0], $it.Title) "If Plex is wrong: $fixMatch If it's right (e.g. a translated title), ignore this row."
                 $flagged['title'] = $true
             }
