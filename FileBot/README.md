@@ -1,5 +1,14 @@
 # FileBot scripts
 
+> [!WARNING]
+> **Use at your own risk.** These scripts were written with the help of AI (Anthropic's Claude) and may contain
+> mistakes. They move and rename media files. Read a script before you run it, run its preview first, and keep
+> backups of anything you can't afford to lose.
+>
+> The scripts are provided "as is", without warranty of any kind, express or implied, including fitness for a
+> particular purpose. The author accepts no responsibility or liability for data loss, damage or any other
+> problem that results from using them.
+
 Scripts that take finished downloads, rename them with [FileBot](https://www.filebot.net/), and move them
 into the folders Radarr and Sonarr already use for each movie and series, so Plex picks them up with clean names.
 
@@ -42,6 +51,7 @@ All server-specific paths and addresses are settings at the top of each script, 
 
 | Setting | Default | What it is |
 |---|---|---|
+| `$Mode` | `Both` | `Movies`, `TV`, or `Both` (Movies then TV). Runs with no input. |
 | `$MoviesDownloads` | `E:\Downloads\Movies` | Folder your download client puts finished movies in |
 | `$TVDownloads` | `E:\Downloads\TV` | Folder your download client puts finished TV in |
 | `$FileBotPath` | `C:\Program Files\FileBot\filebot.exe` | FileBot executable |
@@ -72,6 +82,8 @@ Set `FILEBOT`, `TV_DOWNLOADS` and `MOVIES_DOWNLOADS` at the top of the file.
 Always try a dry run first. `-Test` shows what FileBot would do without moving anything.
 
 ```powershell
+.\Filebot-Arr.ps1 -Test
+.\Filebot-Arr.ps1
 .\Filebot-Arr.ps1 -Mode Movies -Test
 .\Filebot-Arr.ps1 -Mode Movies
 .\Filebot-Arr.ps1 -Mode TV

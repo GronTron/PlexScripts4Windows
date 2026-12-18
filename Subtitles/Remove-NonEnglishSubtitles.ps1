@@ -35,8 +35,14 @@
     Read untagged text subtitles (.srt .ass .ssa .vtt .smi .sub) to guess the language.
     Only deletes when the result is clearly not English and KeepLanguages is English only.
 
-.PARAMETER QuarantinePath / RecycleBin / PermanentDelete
-    How to remove files. Without one of these, the script only writes the report.
+.PARAMETER Action / QuarantinePath
+    What to do with the files: Report (default, change nothing), RecycleBin, Quarantine (moves
+    them to QuarantinePath) or Permanent. -RecycleBin, -PermanentDelete and -QuarantinePath on
+    the command line still work.
+
+    All settings are in the CONFIGURATION block at the top of the script. Anything left empty
+    (library folders, Plex token) is found automatically, so the script runs with no input.
+    $AskToConfirm = $true makes it ask you to type YES before removing anything.
 
 .PARAMETER PlexUrl / PlexToken
     Ask Plex to rescan all libraries afterwards.
@@ -54,29 +60,86 @@
     # Keep English and Spanish, delete the rest permanently
     .\Remove-NonEnglishSubtitles.ps1 -Path '\\NAS\media' -KeepLanguages en,es -PermanentDelete
 #>
-[CmdletBinding(SupportsShouldProcess = $true, DefaultParameterSetName = 'ReportOnly')]
+[CmdletBinding(SupportsShouldProcess = $true)]
 param(
-    [Parameter(Mandatory = $true, Position = 0)]
-    [string[]]$Path,
+    # ================= CONFIGURATION: change these for your server =================
 
+    # Library folders to scan, e.g. @('D:\Media\Movies', 'D:\Media\TV').
+    # Leave empty to scan the folders of your Plex movie and TV libraries.
+    [Parameter(Position = 0)]
+    [string[]]$Path          = @(),
+
+    # Subtitle languages to keep, as names or codes, e.g. @('English', 'es').
     [string[]]$KeepLanguages = @('English'),
-    [switch]$DetectUntagged,
-    [string]$OutputDir = (Join-Path -Path (Get-Location).ProviderPath -ChildPath 'MediaDuplicateReports'),
 
-    [Parameter(Mandatory = $true, ParameterSetName = 'Quarantine')]
-    [string]$QuarantinePath,
-    [Parameter(Mandatory = $true, ParameterSetName = 'RecycleBin')]
+    # $true = also read untagged subtitles (Movie.srt) to guess their language.
+    [switch]$DetectUntagged  = $false,
+
+    # What to do with the subtitles that aren't in a kept language:
+    #   Report      only write the report, change nothing (default)
+    #   RecycleBin  Windows Recycle Bin (local drives only; files on network shares are skipped)
+    #   Quarantine  move them to $QuarantinePath, keeping the folder structure (easy to undo)
+    #   Permanent   delete immediately, no undo
+    [ValidateSet('Report', 'RecycleBin', 'Quarantine', 'Permanent')]
+    [string]$Action          = 'Report',
+
+    # Folder the files are moved to when $Action = 'Quarantine', e.g. 'D:\SubQuarantine'.
+    [string]$QuarantinePath  = '',
+
+    # Where the report CSVs are written.
+    [string]$OutputDir       = (Join-Path $PSScriptRoot 'Reports'),
+
+    # Plex address and token. Leave the token empty to read it from the registry
+    # (works when this runs on the Plex server as the Windows user that runs Plex).
+    [string]$PlexUrl       = 'http://localhost:32400',
+    [string]$PlexToken     = '',
+
+    # Ask you to type YES before changing anything. $false = run without stopping.
+    [bool]$AskToConfirm    = $false,
+
+    # ===============================================================================
+
+    # Older command lines: same as -Action RecycleBin / -Action Permanent / -AskToConfirm $false.
     [switch]$RecycleBin,
-    [Parameter(Mandatory = $true, ParameterSetName = 'Permanent')]
     [switch]$PermanentDelete,
-
-    [switch]$Force,
-    [string]$PlexUrl,
-    [string]$PlexToken
+    [switch]$Force
 )
 
 $cmdlet = $PSCmdlet
-$mode   = $PSCmdlet.ParameterSetName
+
+# ---------------- Fill in settings left empty above ----------------
+if (-not $PlexToken) {
+    # Plex on Windows keeps the server's token in the registry of the user that runs it.
+    $plexReg = Get-ItemProperty 'HKCU:\Software\Plex, Inc.\Plex Media Server' -ErrorAction SilentlyContinue
+    if ($plexReg) { $PlexToken = [string]$plexReg.PlexOnlineToken }
+}
+function Get-PlexLibraryFolders([string[]]$Types) {
+    # The folders of your Plex libraries of the given types (movie, show).
+    if (-not $PlexToken) {
+        throw "No library folders set and no Plex token found. Set `$Path (or `$PlexToken) at the top of $PSCommandPath."
+    }
+    try {
+        $sections = Invoke-RestMethod -Headers @{ Accept = 'application/json' } `
+            -Uri ($PlexUrl.TrimEnd('/') + '/library/sections?X-Plex-Token=' + [uri]::EscapeDataString($PlexToken))
+    }
+    catch {
+        throw "No library folders set, and Plex at $PlexUrl couldn't be reached to look them up ($($_.Exception.Message)). Set `$Path at the top of $PSCommandPath."
+    }
+    $folders = @($sections.MediaContainer.Directory | Where-Object { $Types -contains $_.type } |
+        ForEach-Object { $_.Location } | ForEach-Object { [string]$_.path } | Where-Object { $_ } | Sort-Object -Unique)
+    if ($folders.Count -eq 0) { throw "Plex has no libraries of type $($Types -join '/'). Set `$Path at the top of $PSCommandPath." }
+    Write-Host ("Library folders from Plex: {0}" -f ($folders -join ', '))
+    return $folders
+}
+if (-not $Path -or $Path.Count -eq 0) { $Path = Get-PlexLibraryFolders @('movie', 'show') }
+
+$mode = if ($Action -eq 'Report') { 'ReportOnly' } else { $Action }
+if ($PSBoundParameters.ContainsKey('QuarantinePath') -and $QuarantinePath) { $mode = 'Quarantine' }
+if ($RecycleBin)      { $mode = 'RecycleBin' }
+if ($PermanentDelete) { $mode = 'Permanent' }
+if ($mode -eq 'Quarantine' -and -not $QuarantinePath) {
+    throw "Action is Quarantine but no quarantine folder is set. Set `$QuarantinePath at the top of $PSCommandPath."
+}
 $stamp  = Get-Date -Format 'yyyyMMdd_HHmmss'
 $isWindowsOS = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
 
@@ -453,13 +516,13 @@ Write-Host ("Report         : {0}" -f $reportPath)
 
 if ($mode -eq 'ReportOnly') {
     Write-Host ''
-    Write-Host 'Report only - nothing changed. To remove them, add -QuarantinePath <folder>, -RecycleBin or -PermanentDelete (try -WhatIf first).'
+    Write-Host "Report only - nothing changed. To remove them, set `$Action at the top of the script to RecycleBin, Quarantine or Permanent (try -WhatIf first)."
     return
 }
 if ($toDelete.Count -eq 0) { Write-Host 'Nothing to delete.'; return }
 
 $verb = switch ($mode) { 'Quarantine' { "Move to $QuarantinePath" } 'RecycleBin' { 'Send to Recycle Bin' } 'Permanent' { 'PERMANENTLY DELETE' } }
-if (-not $WhatIfPreference -and -not $Force) {
+if ($AskToConfirm -and -not $WhatIfPreference -and -not $Force) {
     Write-Host ''
     $answer = Read-Host "$verb $($toDelete.Count) subtitle file(s)? Type YES to continue"
     if ($answer -cne 'YES') { Write-Host 'Cancelled. Nothing was changed.'; return }
@@ -475,7 +538,7 @@ try {
     foreach ($r in $toDelete) {
         if (-not (Test-Path -LiteralPath $r.Path -PathType Leaf)) { continue }
         if ($mode -eq 'RecycleBin' -and (Test-NetworkPath $r.Path)) {
-            Write-Warning "Network path has no Recycle Bin, skipped (use -QuarantinePath): $($r.Path)"
+            Write-Warning "Network path has no Recycle Bin, skipped (set `$Action = 'Quarantine'): $($r.Path)"
             $log.Add([pscustomobject]@{ Result = 'Skipped'; Path = $r.Path; Destination = ''; Detail = 'Network path' })
             continue
         }

@@ -7,26 +7,52 @@
   Run it ON THE PLEX SERVER, as the same Windows user that runs Plex:
       powershell -ExecutionPolicy Bypass -File .\Plex-FindNoSurround.ps1
 
-  Options:
-      -Library "Movies"     only scan one library
-      -MinChannels 8        treat anything under 7.1 as "not surround"
-      -Token XXXX           only needed if it can't find your token automatically
-      -Server http://...    if running from another PC
+  Settings (CONFIGURATION block below; each can also be passed on the command line):
+      $PlexUrl / $PlexToken  Plex address; the token is found automatically on the Plex server
+      $GoodCodecs            the audio formats your soundbar/receiver decodes
+      $MinChannels           8 = treat anything under 7.1 as "not surround"
+      $Library               only scan one library
+      $OutputDir             where the report goes (default: Reports next to this script)
 
-  Result: Plex_NoSurround.csv on your Desktop (opens automatically).
+  Result: Plex_NoSurround.csv in the Reports folder (opens automatically unless $OpenReport = $false).
 #>
 param(
-    [string]$Server = "http://localhost:32400",
-    [string]$Token,
-    [string]$Library,
-    [int]$MinChannels = 6,
-    # Formats the Klipsch Flexus Core 300 decodes itself (Plex names): Dolby Digital, DD+, TrueHD/Atmos,
-    # DTS / DTS-HD / DTS:X, and multichannel PCM
+    # ================= CONFIGURATION: change these for your server =================
+
+    # Plex address and token. Leave the token empty to read it from the registry
+    # (works when this runs on the Plex server as the Windows user that runs Plex).
+    [Alias('Server')][string]$PlexUrl   = 'http://localhost:32400',
+    [Alias('Token')][string]$PlexToken  = '',
+
+    # Audio formats your soundbar/receiver decodes itself (Plex codec names). The default suits a
+    # Klipsch Flexus Core 300: Dolby Digital, DD+, TrueHD/Atmos, DTS / DTS-HD / DTS:X, multichannel PCM.
     [string[]]$GoodCodecs = @("ac3", "eac3", "truehd", "dca", "dts", "dca-ma", "pcm"),
-    [string]$Out = (Join-Path ([Environment]::GetFolderPath("Desktop")) "Plex_NoSurround.csv")
+
+    # Audio with fewer channels than this counts as "not surround" (6 = 5.1, 8 = 7.1).
+    [int]$MinChannels     = 6,
+
+    # Only scan this Plex library (name as shown in Plex). Empty = all movie and TV libraries.
+    [string]$Library      = '',
+
+    # Where the report (Plex_NoSurround.csv) is written. Radarr-SearchNoSurround.ps1 reads it from here.
+    [string]$OutputDir    = (Join-Path $PSScriptRoot 'Reports'),
+
+    # Open the report when done. $false = don't open anything (e.g. for scheduled runs).
+    [bool]$OpenReport     = $true,
+
+    # ===============================================================================
+
+    # Full path of the report file, if you want it somewhere else. Empty = Plex_NoSurround.csv in $OutputDir.
+    [string]$Out = ''
 )
 
 $ErrorActionPreference = "Stop"
+$Server = $PlexUrl.TrimEnd('/')
+$Token  = $PlexToken
+if (-not $Out) {
+    [void][IO.Directory]::CreateDirectory($OutputDir)
+    $Out = Join-Path $OutputDir "Plex_NoSurround.csv"
+}
 
 # Plex on Windows stores the server's token in the registry - grab it automatically
 if (-not $Token) {
@@ -34,7 +60,7 @@ if (-not $Token) {
     if ($reg) { $Token = $reg.PlexOnlineToken }
 }
 if (-not $Token) {
-    Write-Host "Couldn't find your Plex token automatically. Re-run with -Token YOUR_TOKEN" -ForegroundColor Red
+    Write-Host "Couldn't find your Plex token automatically. Set `$PlexToken at the top of $PSCommandPath" -ForegroundColor Red
     Write-Host "(Plex Web > any item > ... > Get Info > View XML - the token is at the end of that URL)"
     exit 1
 }
@@ -132,4 +158,4 @@ Write-Host "Scanned $scanned items. $($results.Count) need replacing." -Foregrou
 if ($altFound) { Write-Host "($altFound more have a good surround track that just isn't the default - left off the list.)" }
 $results | Group-Object Problem | Sort-Object Count -Descending | ForEach-Object { Write-Host ("  {0,-5} {1}" -f $_.Count, $_.Name) }
 Write-Host "Saved to $Out"
-if ($results.Count) { Invoke-Item $Out }
+if ($OpenReport -and $results.Count) { Invoke-Item $Out }

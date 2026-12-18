@@ -1,60 +1,61 @@
 # Surround sound scripts
 
+> [!WARNING]
+> **Use at your own risk.** These scripts were written with the help of AI (Anthropic's Claude) and may contain
+> mistakes. `Plex-DeleteIncompatible.ps1` deletes media files and `Radarr-SearchNoSurround.ps1` starts downloads.
+> Read a script before you run it, run its preview first, and keep backups of anything you can't afford to lose.
+>
+> The scripts are provided "as is", without warranty of any kind, express or implied, including fitness for a
+> particular purpose. The author accepts no responsibility or liability for data loss, damage or any other
+> problem that results from using them.
+
 Find media whose audio won't play as surround on your sound system, then replace or remove it.
-They were written for a Klipsch Flexus Core 300 soundbar, but the list of formats is a setting,
-so they work for any receiver or soundbar.
+The defaults suit a Klipsch Flexus Core 300 soundbar, but the list of formats is a setting, so they work
+for any receiver or soundbar.
 
 | File | What it does |
 |---|---|
-| `Plex-FindNoSurround.ps1` | Lists every movie and episode in Plex whose audio is not surround (fewer than 6 channels), or is surround in a format your system can't decode (AAC, Opus, FLAC and so on). Writes `Plex_NoSurround.csv`. |
-| `Radarr-SearchNoSurround.ps1` | Reads that CSV, finds the movies in Radarr and, with `-Search`, asks Radarr to search for a better copy of each. |
-| `Plex-DeleteIncompatible.ps1` | Finds files with no audio track at all, and movies with only stereo AAC/MP3 audio. With `-Delete`, sends them to the Recycle Bin. |
+| `Plex-FindNoSurround.ps1` | Lists every movie and episode in Plex whose audio is not surround, or is surround in a format your system can't decode (AAC, Opus, FLAC and so on). Writes `Plex_NoSurround.csv`. |
+| `Radarr-SearchNoSurround.ps1` | Reads that CSV, finds the movies in Radarr and, with `$Search` on, asks Radarr to search for a better copy of each. |
+| `Plex-DeleteIncompatible.ps1` | Finds files with no audio track at all, and movies with only stereo AAC/MP3 audio. With `$Delete` on, sends them to the Recycle Bin. |
 
-## Requirements
+## Setup
 
-- Built-in Windows PowerShell, nothing to install
-- Run on the Plex server, as the Windows user that runs Plex. The scripts then read your Plex token from
-  the registry. Otherwise pass `-Token` (and `-Server http://...` from another PC).
-- For `Radarr-SearchNoSurround.ps1`: Radarr. The API key is read from `C:\ProgramData\Radarr\config.xml`
-  or `%LOCALAPPDATA%\Radarr\config.xml`; otherwise pass `-ApiKey`.
+All three run with no input, using built-in Windows PowerShell only. Run them on the Plex server as the
+Windows user that runs Plex, and the Plex token is found in the registry. Settings are in the
+`CONFIGURATION` block at the top of each script:
 
-## Setting it up for your sound system
+| Setting | Default | Script | What it is |
+|---|---|---|---|
+| `$PlexUrl` / `$PlexToken` | `http://localhost:32400` / empty | Find, Delete | Empty token = read from the registry |
+| `$GoodCodecs` | `ac3, eac3, truehd, dca, dts, dca-ma, pcm` | Find, Delete | Audio formats your system decodes (Plex codec names) |
+| `$MinChannels` | `6` | Find | `8` = treat anything below 7.1 as not surround |
+| `$Library` | empty | Find | Only scan one library. Empty = all |
+| `$OutputDir` | `Reports` next to the scripts | Find, Delete | Where the CSVs go |
+| `$OpenReport` | `$true` | Find | Open the CSV when done |
+| `$RadarrUrl` / `$RadarrApiKey` | `http://localhost:7878` / empty | Search | Empty key = read from `config.xml` in `$RadarrDataDir` |
+| `$Csv` | `Reports\Plex_NoSurround.csv` | Search | The report from Find |
+| `$Search` | `$false` | Search | `$true` = start the Radarr searches |
+| `$BadStereo` / `$IncludeMono` | `aac, mp3` / `$false` | Delete | Which stereo (and optionally mono) formats count as incompatible |
+| `$Delete` | `$false` | Delete | `$true` = move the files to the Recycle Bin |
+| `$AskToConfirm` | `$false` | Delete | `$true` = ask you to type DELETE first |
 
-The formats your system decodes are in `$GoodCodecs`, using Plex's codec names. The default is
-Dolby Digital, DD+, TrueHD/Atmos, DTS/DTS-HD/DTS:X and multichannel PCM:
-
-```powershell
-@("ac3", "eac3", "truehd", "dca", "dts", "dca-ma", "pcm")
-```
-
-- `Plex-FindNoSurround.ps1`: pass `-GoodCodecs` or change its default in the `param()` block. Use
-  `-MinChannels 8` to treat anything below 7.1 as not surround.
-- `Plex-DeleteIncompatible.ps1`: change `$GoodCodecs` near the top of the script (and `$BadStereo`,
-  default `aac`, `mp3`).
+Every setting can also be passed on the command line, e.g. `-Library "Movies"` or `-Search`.
 
 ## Usage
 
 ```powershell
-# 1. Find what isn't surround (all libraries, or one with -Library)
-.\Plex-FindNoSurround.ps1
-.\Plex-FindNoSurround.ps1 -Library "Movies"
-
-# 2. Ask Radarr for better copies: preview, then search
-.\Radarr-SearchNoSurround.ps1
-.\Radarr-SearchNoSurround.ps1 -Search
-
-# 3. Optionally remove files with no audio or stereo-only movies: preview, then delete
-.\Plex-DeleteIncompatible.ps1
-.\Plex-DeleteIncompatible.ps1 -Delete
+.\Plex-FindNoSurround.ps1             # 1. find what isn't surround
+.\Radarr-SearchNoSurround.ps1         # 2. preview which movies Radarr would search for
+.\Radarr-SearchNoSurround.ps1 -Search #    ...then start the searches
+.\Plex-DeleteIncompatible.ps1         # 3. preview files with no or stereo-only audio
+.\Plex-DeleteIncompatible.ps1 -Delete #    ...then send them to the Recycle Bin
 ```
 
 If PowerShell blocks the scripts, run them as `powershell -ExecutionPolicy Bypass -File .\<script>.ps1`.
-
-The CSVs (`Plex_NoSurround.csv`, `Plex_ToDelete.csv`, `Plex_Deleted_Log.csv`) are written to your Desktop.
-`Plex-FindNoSurround.ps1` takes `-Out` and `Radarr-SearchNoSurround.ps1` takes `-Csv` to use another location.
 
 Radarr only grabs a new copy if your quality profile rates it higher than the file you have, so add
 Custom Formats that score surround audio (DD, DD+, TrueHD, DTS) higher.
 
 `Plex-DeleteIncompatible.ps1` only uses the Recycle Bin. Files on a network drive or NAS can't go there,
-so they're skipped. `-IncludeMono` also removes mono AAC/MP3 movies.
+so they're skipped. Every deletion is logged to `Plex_Deleted_Log.csv`.

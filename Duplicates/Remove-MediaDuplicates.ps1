@@ -10,15 +10,16 @@
       * a group is skipped entirely unless at least one of its "Keep" files still exists
       * a file marked "Keep" anywhere in the report is never removed
       * a file is skipped if its size changed since the report was made
-      * you must type YES before anything happens (unless -Force), and -WhatIf shows the
-        plan without touching anything
+      * -WhatIf shows the plan without touching anything, and $AskToConfirm = $true makes
+        it ask you to type YES first
 
-    Choose one way to remove files:
-      -QuarantinePath <folder>  move them there, keeping the original folder structure
-                                (recommended - easy to undo; delete the folder when happy)
-      -RecycleBin               send to the Windows Recycle Bin (local drives only; network
-                                shares have no Recycle Bin, so those files are skipped)
-      -PermanentDelete          delete immediately, no undo
+    All settings are in the CONFIGURATION block at the top, so the script runs with no input:
+    it uses the newest report in the Reports folder and removes files with $Action:
+      RecycleBin   send to the Windows Recycle Bin (default; local drives only - network
+                   shares have no Recycle Bin, so those files are skipped)
+      Quarantine   move them to $QuarantinePath, keeping the original folder structure
+                   (easy to undo; delete the folder when happy)
+      Permanent    delete immediately, no undo
 
     Every action is written to a log CSV, which can also be used to undo a quarantine.
 
@@ -58,35 +59,104 @@
             [IO.File]::Move($_.Destination, $_.Path)
         }
 #>
-[CmdletBinding(SupportsShouldProcess = $true, DefaultParameterSetName = 'Quarantine')]
+[CmdletBinding(SupportsShouldProcess = $true)]
 param(
-    [Parameter(Mandatory = $true, Position = 0)]
-    [string]$ReportPath,
+    # ================= CONFIGURATION: change these for your server =================
 
-    [Parameter(Mandatory = $true, ParameterSetName = 'Quarantine')]
-    [string]$QuarantinePath,
+    # The MediaDuplicates_*.csv report to act on. Empty = the newest report in $ReportDir.
+    [Parameter(Position = 0)]
+    [string]$ReportPath      = '',
 
-    [Parameter(Mandatory = $true, ParameterSetName = 'RecycleBin')]
+    # Where Find-MediaDuplicates.ps1 writes its reports.
+    [string]$ReportDir       = (Join-Path $PSScriptRoot 'Reports'),
+
+    # How to remove the files marked Delete:
+    #   RecycleBin  Windows Recycle Bin (local drives only; files on network shares are skipped)
+    #   Quarantine  move them to $QuarantinePath, keeping the folder structure (easy to undo)
+    #   Permanent   delete immediately, no undo
+    [ValidateSet('RecycleBin', 'Quarantine', 'Permanent')]
+    [string]$Action          = 'RecycleBin',
+
+    # Folder the files are moved to when $Action = 'Quarantine', e.g. 'D:\DupQuarantine'.
+    [string]$QuarantinePath  = '',
+
+    # $true = also remove the subtitle/NFO/artwork files that belong to each deleted video.
+    [switch]$IncludeSidecars = $false,
+
+    # $true = afterwards, remove a deleted file's folder if no video is left in it (and under 100 MB remains).
+    [switch]$RemoveEmptyFolders = $false,
+
+    # Log of every action. Empty = next to the report.
+    [string]$LogPath         = '',
+
+    # Plex address and token. Leave the token empty to read it from the registry
+    # (works when this runs on the Plex server as the Windows user that runs Plex).
+    [string]$PlexUrl       = 'http://localhost:32400',
+    [string]$PlexToken     = '',
+
+    # Radarr and Sonarr addresses and API keys. Leave a key empty to read it from that
+    # app's config.xml in its data folder. An app whose key can't be found is skipped.
+    [string]$RadarrUrl     = 'http://localhost:7878',
+    [string]$RadarrApiKey  = '',
+    [string]$RadarrDataDir = (Join-Path $env:ProgramData 'Radarr'),
+    [string]$SonarrUrl     = 'http://localhost:8989',
+    [string]$SonarrApiKey  = '',
+    [string]$SonarrDataDir = (Join-Path $env:ProgramData 'Sonarr'),
+
+    # Ask you to type YES before changing anything. $false = run without stopping.
+    [bool]$AskToConfirm    = $false,
+
+    # ===============================================================================
+
+    # Older command lines: same as -Action RecycleBin / -Action Permanent / -AskToConfirm $false.
     [switch]$RecycleBin,
-
-    [Parameter(Mandatory = $true, ParameterSetName = 'Permanent')]
     [switch]$PermanentDelete,
-
-    [switch]$IncludeSidecars,
-    [switch]$RemoveEmptyFolders,
-    [switch]$Force,
-    [string]$LogPath,
-
-    [string]$RadarrUrl,
-    [string]$RadarrApiKey,
-    [string]$SonarrUrl,
-    [string]$SonarrApiKey,
-    [string]$PlexUrl,
-    [string]$PlexToken
+    [switch]$Force
 )
 
 $cmdlet = $PSCmdlet
-$mode   = $PSCmdlet.ParameterSetName
+
+# ---------------- Fill in settings left empty above ----------------
+if (-not $PlexToken) {
+    # Plex on Windows keeps the server's token in the registry of the user that runs it.
+    $plexReg = Get-ItemProperty 'HKCU:\Software\Plex, Inc.\Plex Media Server' -ErrorAction SilentlyContinue
+    if ($plexReg) { $PlexToken = [string]$plexReg.PlexOnlineToken }
+}
+function Get-ArrApiKey([string]$App, [string]$DataDir) {
+    # Radarr/Sonarr keep their API key in config.xml in their data folder.
+    $dirs = @($DataDir)
+    if ($env:LOCALAPPDATA) { $dirs += (Join-Path $env:LOCALAPPDATA $App) }
+    foreach ($dir in $dirs) {
+        if (-not $dir) { continue }
+        $file = Join-Path $dir 'config.xml'
+        if (Test-Path -LiteralPath $file) {
+            try { return [string]([xml](Get-Content -LiteralPath $file -Raw)).Config.ApiKey } catch { }
+        }
+    }
+    return ''
+}
+if (-not $RadarrApiKey) { $RadarrApiKey = Get-ArrApiKey 'Radarr' $RadarrDataDir }
+if (-not $SonarrApiKey) { $SonarrApiKey = Get-ArrApiKey 'Sonarr' $SonarrDataDir }
+if ($RadarrUrl -and -not $RadarrApiKey) { Write-Warning "No Radarr API key found, so Radarr is skipped. Set `$RadarrApiKey at the top of $PSCommandPath if you use it." }
+if ($SonarrUrl -and -not $SonarrApiKey) { Write-Warning "No Sonarr API key found, so Sonarr is skipped. Set `$SonarrApiKey at the top of $PSCommandPath if you use it." }
+
+$mode = $Action
+if ($PSBoundParameters.ContainsKey('QuarantinePath') -and $QuarantinePath) { $mode = 'Quarantine' }
+if ($RecycleBin)      { $mode = 'RecycleBin' }
+if ($PermanentDelete) { $mode = 'Permanent' }
+if ($mode -eq 'Quarantine' -and -not $QuarantinePath) {
+    throw "Action is Quarantine but no quarantine folder is set. Set `$QuarantinePath at the top of $PSCommandPath."
+}
+
+if (-not $ReportPath) {
+    $latest = Get-ChildItem -LiteralPath $ReportDir -Filter 'MediaDuplicates_*.csv' -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -notmatch '_actions_' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if (-not $latest) {
+        throw "No MediaDuplicates_*.csv report found in '$ReportDir'. Run Find-MediaDuplicates.ps1 first, or set `$ReportPath at the top of $PSCommandPath."
+    }
+    $ReportPath = $latest.FullName
+    Write-Host "Using the newest report: $ReportPath"
+}
 $isWindowsOS = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
 
 $videoExt = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
@@ -246,7 +316,7 @@ foreach ($g in ($rows | Group-Object GroupId)) {
             $skipCount++; continue
         }
         if ($mode -eq 'RecycleBin' -and (Test-NetworkPath $fi.FullName)) {
-            Write-Warning "Network path has no Recycle Bin, skipping (use -QuarantinePath): $($fi.FullName)"
+            Write-Warning "Network path has no Recycle Bin, skipping (set `$Action = 'Quarantine'): $($fi.FullName)"
             Write-Log 'Skipped' $fi.FullName '' $fi.Length 'Network path - no Recycle Bin'
             $skipCount++; continue
         }
@@ -267,7 +337,7 @@ if ($plan.Count -eq 0) {
     return
 }
 
-if (-not $WhatIfPreference -and -not $Force) {
+if ($AskToConfirm -and -not $WhatIfPreference -and -not $Force) {
     $plan | Select-Object -First 15 | ForEach-Object { Write-Host "  - $($_.Path)" }
     if ($plan.Count -gt 15) { Write-Host "  ... and $($plan.Count - 15) more (see the report)" }
     $answer = Read-Host "Type YES to continue"

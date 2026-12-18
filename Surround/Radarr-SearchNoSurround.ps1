@@ -5,34 +5,46 @@
 
   Step 1 - preview only (changes nothing):
       powershell -ExecutionPolicy Bypass -File .\Radarr-SearchNoSurround.ps1
-  Step 2 - actually start the searches:
+  Step 2 - actually start the searches (or set $Search = $true below):
       powershell -ExecutionPolicy Bypass -File .\Radarr-SearchNoSurround.ps1 -Search
 
-  Options:
-      -Radarr http://localhost:7878   your Radarr address (default shown)
-      -ApiKey XXXX                    only if it can't read it automatically (Radarr > Settings > General)
-      -Csv path\to\file.csv           if the CSV isn't on your Desktop
+  Settings (CONFIGURATION block below; each can also be passed on the command line):
+      $RadarrUrl       your Radarr address
+      $RadarrApiKey    found automatically from Radarr's config.xml; set it only if that fails
+      $Csv             the report (default: Reports\Plex_NoSurround.csv next to this script)
 
   NOTE: Radarr only grabs a new copy if your quality profile rates it higher than the file you have.
   Add Custom Formats in Radarr that score surround audio (DD, DD+, TrueHD, DTS) higher, or it won't upgrade.
 #>
 param(
-    [string]$Csv = (Join-Path ([Environment]::GetFolderPath("Desktop")) "Plex_NoSurround.csv"),
-    [string]$Radarr = "http://localhost:7878",
-    [string]$ApiKey,
-    [switch]$Search
+    # ================= CONFIGURATION: change these for your server =================
+
+    # Radarr address and API key. Leave the key empty to read it from config.xml in Radarr's data folder.
+    [Alias('Radarr')][string]$RadarrUrl    = 'http://localhost:7878',
+    [Alias('ApiKey')][string]$RadarrApiKey = '',
+    [string]$RadarrDataDir                 = (Join-Path $env:ProgramData 'Radarr'),
+
+    # The report made by Plex-FindNoSurround.ps1.
+    [string]$Csv     = (Join-Path (Join-Path $PSScriptRoot 'Reports') 'Plex_NoSurround.csv'),
+
+    # $true = tell Radarr to search for better copies. $false = preview only, change nothing.
+    [switch]$Search  = $false,
+
+    # ===============================================================================
 )
 $ErrorActionPreference = "Stop"
+$Radarr = $RadarrUrl.TrimEnd('/')
+$ApiKey = $RadarrApiKey
 
 if (-not (Test-Path $Csv)) { Write-Host "Can't find $Csv - run Plex-FindNoSurround.ps1 first." -ForegroundColor Red; exit 1 }
 
 # Radarr on Windows keeps its API key here - read it automatically
 if (-not $ApiKey) {
-    foreach ($cfg in @("C:\ProgramData\Radarr\config.xml", "$env:LOCALAPPDATA\Radarr\config.xml")) {
-        if (Test-Path $cfg) { $ApiKey = ([xml](Get-Content $cfg -Raw)).Config.ApiKey; break }
+    foreach ($cfg in @((Join-Path $RadarrDataDir "config.xml"), "$env:LOCALAPPDATA\Radarr\config.xml")) {
+        if (Test-Path -LiteralPath $cfg) { $ApiKey = ([xml](Get-Content $cfg -Raw)).Config.ApiKey; break }
     }
 }
-if (-not $ApiKey) { Write-Host "Couldn't find your Radarr API key. Re-run with -ApiKey (Radarr > Settings > General)." -ForegroundColor Red; exit 1 }
+if (-not $ApiKey) { Write-Host "Couldn't find your Radarr API key. Set `$RadarrApiKey at the top of $PSCommandPath (Radarr > Settings > General)." -ForegroundColor Red; exit 1 }
 $headers = @{ "X-Api-Key" = $ApiKey }
 
 function Norm([string]$s) { return (($s.ToLower()) -replace "[^a-z0-9]", "") }

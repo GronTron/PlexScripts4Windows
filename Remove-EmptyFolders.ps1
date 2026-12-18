@@ -13,7 +13,10 @@ param(
     # ================= CONFIGURATION: change these for your server =================
 
     # Library root folder(s) to clean up. Add more separated by commas.
-    [string[]]$Path = @('G:\TV')
+    [string[]]$Path = @('G:\TV'),
+
+    # Ask you to type YES before deleting anything. $false = run without stopping.
+    [bool]$AskToConfirm = $false
 
     # ===============================================================================
 )
@@ -56,6 +59,11 @@ Function Remove-FoldersWithoutVideo([string]$path)
 }
 
 # Run the script
+If ($AskToConfirm -and -not $WhatIfPreference)
+{
+    $answer = Read-Host "Permanently delete folders without video under $($Path -join ', ')? Type YES to continue"
+    If ($answer -cne 'YES') { Write-Host 'Cancelled. Nothing was changed.'; Return }
+}
 Foreach ($root in $Path)
 {
     If (-Not (Test-Path -LiteralPath $root -PathType Container))

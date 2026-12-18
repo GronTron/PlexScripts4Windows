@@ -1,33 +1,49 @@
 # Sync scripts
 
+> [!WARNING]
+> **Use at your own risk.** These scripts were written with the help of AI (Anthropic's Claude) and may contain
+> mistakes. With `-Fix`, this script changes movie and series paths in Radarr and Sonarr. Read it before you run
+> it, preview with `-Fix -WhatIf` first, and back up Radarr and Sonarr (System > Backup) beforehand.
+>
+> The scripts are provided "as is", without warranty of any kind, express or implied, including fitness for a
+> particular purpose. The author accepts no responsibility or liability for data loss, damage or any other
+> problem that results from using them.
+
 | File | What it does |
 |---|---|
 | `Sync-ArrPathsWithPlex.ps1` | Checks that every movie and show folder in Plex matches the path Radarr/Sonarr have for it, and with `-Fix` updates Radarr/Sonarr to the folder Plex uses. |
 
 Files are never moved. Only the path Radarr/Sonarr look in changes.
 
-## What you need
+## Setup
 
-- **Plex URL and token.** Token: open any item in Plex Web > ⋯ > Get Info > View XML, and copy the
-  `X-Plex-Token` value from the address bar.
-- **Radarr and/or Sonarr URL and API key.** API key: Settings > General > Security.
+The script runs with no input. Settings are in the `CONFIGURATION` block at the top, and anything left
+empty is found automatically:
 
-**Don't save your token or API keys in this repo.**
+| Setting | Default | What it is |
+|---|---|---|
+| `$PlexUrl` / `$PlexToken` | `http://localhost:32400` / empty | Empty token = read from the registry (run on the Plex server as the user that runs Plex) |
+| `$RadarrUrl` / `$SonarrUrl` | `localhost:7878` / `localhost:8989` | Radarr and Sonarr addresses |
+| `$RadarrApiKey` / `$SonarrApiKey` | empty | Empty = read from `config.xml` in `$RadarrDataDir` / `$SonarrDataDir`. An app whose key isn't found is skipped. |
+| `$OutputDir` | `Reports` next to the script | Where the report goes |
+| `$PlexLibrary` | empty | Only check these Plex libraries. Empty = all movie and TV libraries |
+| `$PlexPathMap` / `$ArrPathMap` | empty | Only when the apps see the same disks under different paths (Docker, NAS), e.g. `@{ '/movies' = 'E:\Movies' }` |
+| `$RescanFirst` | `$true` | Have Radarr/Sonarr rescan their disks before comparing |
+| `$Fix` / `$AddRootFolders` | off | Apply the fixes; add new parent folders to Radarr/Sonarr's root folders |
+| `$AskToConfirm` | `$false` | `$true` = ask you to type YES before changing anything |
+
+If the token can't be found automatically: open any item in Plex Web > ⋯ > Get Info > View XML, and copy the
+`X-Plex-Token` value from the address bar. **Don't commit your token or API keys to this repo.**
 
 ## Usage
 
 ```powershell
-# Report only
-.\Sync-ArrPathsWithPlex.ps1 -PlexUrl http://127.0.0.1:32400 -PlexToken <PLEX_TOKEN> `
-  -RadarrUrl http://127.0.0.1:7878 -RadarrApiKey <RADARR_API_KEY> `
-  -SonarrUrl http://127.0.0.1:8989 -SonarrApiKey <SONARR_API_KEY> -RescanFirst
-
-# Preview the fixes, then apply them
-.\Sync-ArrPathsWithPlex.ps1 ...same as above... -PlexLibrary 'Movies','TV Shows' -Fix -WhatIf
-.\Sync-ArrPathsWithPlex.ps1 ...same as above... -PlexLibrary 'Movies','TV Shows' -Fix -AddRootFolders
+.\Sync-ArrPathsWithPlex.ps1                 # report only
+.\Sync-ArrPathsWithPlex.ps1 -Fix -WhatIf    # preview the fixes
+.\Sync-ArrPathsWithPlex.ps1 -Fix            # apply them
 ```
 
-The report is written to `.\MediaDuplicateReports` (change with `-OutputDir`). Each item gets a status:
+Each item in the report gets a status:
 
 | Status | Meaning |
 |---|---|
@@ -37,12 +53,3 @@ The report is written to `.\MediaDuplicateReports` (change with `-OutputDir`). E
 | `MultipleFolders` | Plex has the movie in more than one folder |
 | `NoOwnFolder` | The file sits directly in the library root. Not changed. |
 | `NotInArr` / `NotInPlex` | Only one side has it |
-
-Options:
-
-- `-RescanFirst` (recommended): has Radarr/Sonarr rescan their disks before comparing.
-- `-PlexLibrary`: only check certain libraries, for example when 4K libraries use a separate Radarr/Sonarr.
-- `-AddRootFolders`: with `-Fix`, adds any new parent folder to Radarr/Sonarr's root folders.
-- `-PlexPathMap` / `-ArrPathMap`: only when the apps see the same disks under different paths (Docker, NAS,
-  another PC), e.g. `-ArrPathMap @{ '/movies' = 'E:\Movies'; '/tv' = 'E:\TV' }`.
-- With `-Fix` you must type `YES` unless you pass `-Force`.

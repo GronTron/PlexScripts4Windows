@@ -2,6 +2,15 @@
 
 PowerShell and batch scripts for managing a Plex library on Windows alongside Radarr, Sonarr and FileBot.
 
+> [!WARNING]
+> **Use at your own risk.** These scripts were written with the help of AI (Anthropic's Claude) and may contain
+> mistakes. Several of them move, rename or delete media files, or change settings in Radarr and Sonarr. Read a
+> script before you run it, run its preview first, and keep backups of anything you can't afford to lose.
+>
+> The scripts are provided "as is", without warranty of any kind, express or implied, including fitness for a
+> particular purpose. The author accepts no responsibility or liability for data loss, damage or any other
+> problem that results from using them.
+
 ## Folders and scripts
 
 | Path | What it does |
@@ -18,10 +27,30 @@ Each folder has its own README with setup and usage.
 
 ## Setting it up for your server
 
-Nothing is tied to one server. Library folders, addresses and keys are parameters: the FileBot scripts
-and `Remove-EmptyFolders.ps1` keep them in a `CONFIGURATION` block at the top (the defaults are just the
-author's setup, like `E:\Downloads\...` and `G:\TV`), and the other scripts take them on the command line,
-e.g. `-Path 'D:\Media\Movies'`.
+Every script has a `CONFIGURATION` block at the top with its paths, server addresses and options, and runs
+with no input. Change the values there once to match your server; any of them can also be passed on the
+command line for a one-off run, e.g. `-Path 'D:\Media\Movies'`.
+
+Settings left empty are found automatically:
+
+- **Library folders:** read from your Plex libraries.
+- **Plex token:** read from the registry when the script runs on the Plex server, as the Windows user that runs Plex.
+- **Radarr/Sonarr API keys:** read from each app's `config.xml` (by default in `C:\ProgramData\Radarr` and `C:\ProgramData\Sonarr`).
+
+Reports are written to a `Reports` folder next to each script.
+
+What a plain run does:
+
+- **Reports only, until you turn the action on in its settings:** Find-MediaDuplicates,
+  Remove-NonEnglishSubtitles, Plex-FindNoSurround, Radarr-SearchNoSurround, Plex-DeleteIncompatible and
+  Sync-ArrPathsWithPlex.
+- **Acts straight away:** Filebot-Arr moves downloads, Remove-MediaDuplicates sends the newest report's Delete
+  rows to the Recycle Bin, and Remove-EmptyFolders **permanently** deletes folders with no video.
+  Run these with `-WhatIf` (`-Test` for Filebot-Arr) first.
+- `$AskToConfirm = $true` makes the scripts that delete or change things ask before acting.
+
+The FileBot and `Remove-EmptyFolders.ps1` defaults (`E:\Downloads\...`, `G:\TV`) are the author's setup.
+Change them for yours.
 
 ## Keys and tokens
 

@@ -30,9 +30,14 @@
 
 .PARAMETER Path
     One or more library folders, e.g. 'D:\Media\Movies','D:\Media\TV' or '\\NAS\media\Movies'.
+    Empty (the default) = the folders of your Plex movie and TV libraries.
+
+    All settings are in the CONFIGURATION block at the top of the script. Anything left empty
+    (library folders, Plex token, Radarr/Sonarr keys) is found automatically, so the script
+    runs with no input.
 
 .PARAMETER OutputDir
-    Where the reports are written. Default: .\MediaDuplicateReports
+    Where the reports are written. Default: a Reports folder next to this script.
 
 .PARAMETER MinSizeMB
     Ignore video files smaller than this (samples, trailers). Default 50.
@@ -74,27 +79,50 @@
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true, Position = 0)]
-    [string[]]$Path,
+    # ================= CONFIGURATION: change these for your server =================
 
-    [string]$OutputDir = (Join-Path -Path (Get-Location).ProviderPath -ChildPath 'MediaDuplicateReports'),
+    # Library folders to scan, e.g. @('D:\Media\Movies', 'D:\Media\TV').
+    # Leave empty to scan the folders of your Plex movie and TV libraries.
+    [Parameter(Position = 0)]
+    [string[]]$Path        = @(),
 
+    # Where the reports are written. Remove-MediaDuplicates.ps1 looks here for the newest one.
+    [string]$OutputDir     = (Join-Path $PSScriptRoot 'Reports'),
+
+    # Plex address and token. Leave the token empty to read it from the registry
+    # (works when this runs on the Plex server as the Windows user that runs Plex).
+    [string]$PlexUrl       = 'http://localhost:32400',
+    [string]$PlexToken     = '',
+
+    # Radarr and Sonarr addresses and API keys. Leave a key empty to read it from that
+    # app's config.xml in its data folder. An app whose key can't be found is skipped.
+    [string]$RadarrUrl     = 'http://localhost:7878',
+    [string]$RadarrApiKey  = '',
+    [string]$RadarrDataDir = (Join-Path $env:ProgramData 'Radarr'),
+    [string]$SonarrUrl     = 'http://localhost:8989',
+    [string]$SonarrApiKey  = '',
+    [string]$SonarrDataDir = (Join-Path $env:ProgramData 'Sonarr'),
+
+    # Translates Radarr/Sonarr paths to the paths this script sees (Docker, NAS), e.g.
+    # @{ '/movies' = 'D:\Media\Movies'; '/tv' = 'D:\Media\TV' }
+    [hashtable]$PathMap    = @{},
+
+    # Full path to ffprobe.exe if it isn't on PATH. Empty = find it on PATH.
+    [string]$FFprobePath   = '',
+
+    # Ignore video files smaller than this many MB (samples, trailers).
     [ValidateRange(0, 100000)]
-    [int]$MinSizeMB = 50,
+    [int]$MinSizeMB        = 50,
 
+    # Which copy to keep when quality is equal: Larger, Smaller or Newer.
     [ValidateSet('Larger', 'Smaller', 'Newer')]
-    [string]$TieBreaker = 'Larger',
+    [string]$TieBreaker    = 'Larger',
+
+    # ===============================================================================
 
     [switch]$NoProbe,
-    [string]$FFprobePath,
     [switch]$ExactMatch,
-    [switch]$IgnoreEditions,
-
-    [string]$RadarrUrl,
-    [string]$RadarrApiKey,
-    [string]$SonarrUrl,
-    [string]$SonarrApiKey,
-    [hashtable]$PathMap = @{}
+    [switch]$IgnoreEditions
 )
 
 # ============================================================================================
@@ -502,6 +530,49 @@ function ConvertTo-Html-Encoded([string]$s) { return [System.Net.WebUtility]::Ht
 #  Main
 # ============================================================================================
 
+# ---------------- Fill in settings left empty above ----------------
+if (-not $PlexToken) {
+    # Plex on Windows keeps the server's token in the registry of the user that runs it.
+    $plexReg = Get-ItemProperty 'HKCU:\Software\Plex, Inc.\Plex Media Server' -ErrorAction SilentlyContinue
+    if ($plexReg) { $PlexToken = [string]$plexReg.PlexOnlineToken }
+}
+function Get-ArrApiKey([string]$App, [string]$DataDir) {
+    # Radarr/Sonarr keep their API key in config.xml in their data folder.
+    $dirs = @($DataDir)
+    if ($env:LOCALAPPDATA) { $dirs += (Join-Path $env:LOCALAPPDATA $App) }
+    foreach ($dir in $dirs) {
+        if (-not $dir) { continue }
+        $file = Join-Path $dir 'config.xml'
+        if (Test-Path -LiteralPath $file) {
+            try { return [string]([xml](Get-Content -LiteralPath $file -Raw)).Config.ApiKey } catch { }
+        }
+    }
+    return ''
+}
+if (-not $RadarrApiKey) { $RadarrApiKey = Get-ArrApiKey 'Radarr' $RadarrDataDir }
+if (-not $SonarrApiKey) { $SonarrApiKey = Get-ArrApiKey 'Sonarr' $SonarrDataDir }
+if ($RadarrUrl -and -not $RadarrApiKey) { Write-Warning "No Radarr API key found, so Radarr is skipped. Set `$RadarrApiKey at the top of $PSCommandPath if you use it." }
+if ($SonarrUrl -and -not $SonarrApiKey) { Write-Warning "No Sonarr API key found, so Sonarr is skipped. Set `$SonarrApiKey at the top of $PSCommandPath if you use it." }
+function Get-PlexLibraryFolders([string[]]$Types) {
+    # The folders of your Plex libraries of the given types (movie, show).
+    if (-not $PlexToken) {
+        throw "No library folders set and no Plex token found. Set `$Path (or `$PlexToken) at the top of $PSCommandPath."
+    }
+    try {
+        $sections = Invoke-RestMethod -Headers @{ Accept = 'application/json' } `
+            -Uri ($PlexUrl.TrimEnd('/') + '/library/sections?X-Plex-Token=' + [uri]::EscapeDataString($PlexToken))
+    }
+    catch {
+        throw "No library folders set, and Plex at $PlexUrl couldn't be reached to look them up ($($_.Exception.Message)). Set `$Path at the top of $PSCommandPath."
+    }
+    $folders = @($sections.MediaContainer.Directory | Where-Object { $Types -contains $_.type } |
+        ForEach-Object { $_.Location } | ForEach-Object { [string]$_.path } | Where-Object { $_ } | Sort-Object -Unique)
+    if ($folders.Count -eq 0) { throw "Plex has no libraries of type $($Types -join '/'). Set `$Path at the top of $PSCommandPath." }
+    Write-Host ("Library folders from Plex: {0}" -f ($folders -join ', '))
+    return $folders
+}
+if (-not $Path -or $Path.Count -eq 0) { $Path = Get-PlexLibraryFolders @('movie', 'show') }
+
 $started = Get-Date
 $stamp   = $started.ToString('yyyyMMdd_HHmmss')
 
@@ -821,5 +892,5 @@ Write-Host ("HTML report      : {0}" -f $htmlPath)
 if ($unparsed.Count -gt 0) { Write-Host ("Unidentified     : {0}" -f $unparsedPath) }
 Write-Host ''
 Write-Host 'Next: review the report, edit Action in the CSV if needed, then for example:'
-Write-Host ("  .\Remove-MediaDuplicates.ps1 -ReportPath '{0}' -QuarantinePath 'E:\DupQuarantine' -WhatIf" -f $csvPath)
+Write-Host '  .\Remove-MediaDuplicates.ps1 -WhatIf     (uses the newest report; then run it without -WhatIf)'
 Write-Host ("Elapsed: {0:mm\:ss}" -f ((Get-Date) - $started))

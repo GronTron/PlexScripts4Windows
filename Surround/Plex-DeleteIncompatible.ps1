@@ -7,36 +7,61 @@
   Files go to the Windows Recycle Bin - nothing is permanently deleted.
   Files on a network drive / NAS can't go to the Recycle Bin, so they are SKIPPED.
 
-  Step 1 - preview (changes nothing, writes Plex_ToDelete.csv to your Desktop):
+  Step 1 - preview (changes nothing, writes Plex_ToDelete.csv to the Reports folder next to this script):
       powershell -ExecutionPolicy Bypass -File .\Plex-DeleteIncompatible.ps1
-  Step 2 - check the CSV, then delete:
+  Step 2 - check the CSV, then delete (or set $Delete = $true below):
       powershell -ExecutionPolicy Bypass -File .\Plex-DeleteIncompatible.ps1 -Delete
 
-  Options:
-      -IncludeMono      also delete mono AAC/MP3 movies (off by default)
-      -Token / -Server  same as Plex-FindNoSurround.ps1
+  Settings are in the CONFIGURATION block below (each can also be passed on the command line):
+      $GoodCodecs / $BadStereo   which audio formats count as good / incompatible
+      $IncludeMono               also delete mono AAC/MP3 movies (off by default)
+      $PlexUrl / $PlexToken      same as Plex-FindNoSurround.ps1
+      $AskToConfirm              $true = ask you to type DELETE before deleting
 #>
 param(
-    [string]$Server = "http://localhost:32400",
-    [string]$Token,
-    [switch]$Delete,
-    [switch]$IncludeMono
+    # ================= CONFIGURATION: change these for your server =================
+
+    # Plex address and token. Leave the token empty to read it from the registry
+    # (works when this runs on the Plex server as the Windows user that runs Plex).
+    [Alias('Server')][string]$PlexUrl   = 'http://localhost:32400',
+    [Alias('Token')][string]$PlexToken  = '',
+
+    # Audio formats your soundbar/receiver decodes itself (Plex codec names). The default suits a
+    # Klipsch Flexus Core 300: Dolby Digital, DD+, TrueHD/Atmos, DTS / DTS-HD / DTS:X, multichannel PCM.
+    [string[]]$GoodCodecs = @("ac3", "eac3", "truehd", "dca", "dts", "dca-ma", "pcm"),
+
+    # Stereo codecs that count as incompatible when a movie has no good surround track.
+    [string[]]$BadStereo  = @("aac", "mp3"),
+
+    # $true = also count mono AAC/MP3 movies.
+    [switch]$IncludeMono  = $false,
+
+    # Where the list (Plex_ToDelete.csv) and the log (Plex_Deleted_Log.csv) are written.
+    [string]$OutputDir    = (Join-Path $PSScriptRoot 'Reports'),
+
+    # $true = move the files to the Recycle Bin. $false = preview only (writes the list, deletes nothing).
+    [switch]$Delete       = $false,
+
+    # Ask you to type YES before changing anything. $false = run without stopping.
+    [bool]$AskToConfirm    = $false,
+
+    # ===============================================================================
 )
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName Microsoft.VisualBasic
 
-$Desktop    = [Environment]::GetFolderPath("Desktop")
-$ListFile   = Join-Path $Desktop "Plex_ToDelete.csv"
-$LogFile    = Join-Path $Desktop "Plex_Deleted_Log.csv"
-$GoodCodecs = @("ac3", "eac3", "truehd", "dca", "dts", "dca-ma", "pcm")
-$BadStereo  = @("aac", "mp3")
+$Server     = $PlexUrl.TrimEnd('/')
+$Token      = $PlexToken
+[void][IO.Directory]::CreateDirectory($OutputDir)
+$ListFile   = Join-Path $OutputDir "Plex_ToDelete.csv"
+$LogFile    = Join-Path $OutputDir "Plex_Deleted_Log.csv"
 $MaxCh      = if ($IncludeMono) { @(1, 2) } else { @(2) }
 
 if (-not $Token) {
     $reg = Get-ItemProperty "HKCU:\Software\Plex, Inc.\Plex Media Server" -ErrorAction SilentlyContinue
     if ($reg) { $Token = $reg.PlexOnlineToken }
 }
-if (-not $Token) { Write-Host "Couldn't find your Plex token. Re-run with -Token YOUR_TOKEN" -ForegroundColor Red; exit 1 }
+if (-not $Token) { Write-Host "Couldn't find your Plex token. Set `$PlexToken at the top of $PSCommandPath" -ForegroundColor Red; exit 1 }
 
 function Get-Plex([string]$Path, [hashtable]$Query = @{}) {
     $q = $Query.Clone(); $q["X-Plex-Token"] = $Token
@@ -127,14 +152,14 @@ Write-Host "Full list: $ListFile"
 
 if (-not $Delete) {
     Write-Host ""
-    Write-Host "Preview only - nothing was deleted. Check the list, then re-run with -Delete." -ForegroundColor Cyan
+    Write-Host "Preview only - nothing was deleted. Check the list, then set `$Delete = `$true at the top of the script (or run with -Delete)." -ForegroundColor Cyan
     exit 0
 }
 if (-not $targets.Count) { exit 0 }
 
 Write-Host ""
 Write-Host "This will move $($targets.Count) files ($totalGB GB) to the Recycle Bin." -ForegroundColor Yellow
-if ((Read-Host "Type DELETE to continue") -cne "DELETE") { Write-Host "Cancelled - nothing was deleted."; exit 0 }
+if ($AskToConfirm -and (Read-Host "Type DELETE to continue") -cne "DELETE") { Write-Host "Cancelled - nothing was deleted."; exit 0 }
 
 function Test-Network([string]$path) {
     if ($path.StartsWith("\\")) { return $true }

@@ -22,8 +22,11 @@
         NotInArr         In Plex but Radarr/Sonarr don't have it.
         NotInPlex        Radarr/Sonarr have files for it but Plex doesn't show it.
 
-    Without -Fix nothing is changed. With -Fix you're asked to type YES, and -WhatIf shows
-    what would be changed. Radarr/Sonarr are always told "don't move files" - only the path
+    All settings (addresses, keys, report folder) are in the CONFIGURATION block at the top;
+    empty keys are found automatically, so the script runs with no input.
+
+    Without -Fix nothing is changed. -WhatIf shows what -Fix would change, and
+    $AskToConfirm = $true makes it ask you to type YES first. Radarr/Sonarr are always told "don't move files" - only the path
     they look in changes.
 
 .PARAMETER PlexUrl / PlexToken
@@ -68,24 +71,78 @@
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
-    [Parameter(Mandatory = $true)][string]$PlexUrl,
-    [Parameter(Mandatory = $true)][string]$PlexToken,
-    [string]$RadarrUrl,
-    [string]$RadarrApiKey,
-    [string]$SonarrUrl,
-    [string]$SonarrApiKey,
-    [string[]]$PlexLibrary,
+    # ================= CONFIGURATION: change these for your server =================
+
+    # Plex address and token. Leave the token empty to read it from the registry
+    # (works when this runs on the Plex server as the Windows user that runs Plex).
+    [string]$PlexUrl       = 'http://localhost:32400',
+    [string]$PlexToken     = '',
+
+    # Radarr and Sonarr addresses and API keys. Leave a key empty to read it from that
+    # app's config.xml in its data folder. An app whose key can't be found is skipped.
+    [string]$RadarrUrl     = 'http://localhost:7878',
+    [string]$RadarrApiKey  = '',
+    [string]$RadarrDataDir = (Join-Path $env:ProgramData 'Radarr'),
+    [string]$SonarrUrl     = 'http://localhost:8989',
+    [string]$SonarrApiKey  = '',
+    [string]$SonarrDataDir = (Join-Path $env:ProgramData 'Sonarr'),
+
+    # Where the report CSVs are written.
+    [string]$OutputDir     = (Join-Path $PSScriptRoot 'Reports'),
+
+    # Only check these Plex libraries (names as shown in Plex). Empty = all movie and TV libraries.
+    [string[]]$PlexLibrary = @(),
+
+    # Only needed when the apps see the same disks under different paths (Docker, NAS, another PC).
     [hashtable]$PlexPathMap = @{},
-    [hashtable]$ArrPathMap = @{},
-    [switch]$RescanFirst,
+    [hashtable]$ArrPathMap  = @{},
+
+    # Have Radarr/Sonarr rescan their disks before comparing (recommended).
+    [switch]$RescanFirst   = $true,
+
+    # Update mismatched paths in Radarr/Sonarr. Off = report only.
     [switch]$Fix,
+
+    # With -Fix, add any new parent folder to Radarr/Sonarr's root folders.
     [switch]$AddRootFolders,
-    [switch]$Force,
-    [string]$OutputDir = (Join-Path -Path (Get-Location).ProviderPath -ChildPath 'MediaDuplicateReports')
+
+    # Ask you to type YES before changing anything. $false = run without stopping.
+    [bool]$AskToConfirm    = $false,
+
+    # ===============================================================================
+
+    # Same as setting $AskToConfirm = $false (kept for older command lines).
+    [switch]$Force
 )
 
+# ---------------- Fill in settings left empty above ----------------
+if (-not $PlexToken) {
+    # Plex on Windows keeps the server's token in the registry of the user that runs it.
+    $plexReg = Get-ItemProperty 'HKCU:\Software\Plex, Inc.\Plex Media Server' -ErrorAction SilentlyContinue
+    if ($plexReg) { $PlexToken = [string]$plexReg.PlexOnlineToken }
+}
+function Get-ArrApiKey([string]$App, [string]$DataDir) {
+    # Radarr/Sonarr keep their API key in config.xml in their data folder.
+    $dirs = @($DataDir)
+    if ($env:LOCALAPPDATA) { $dirs += (Join-Path $env:LOCALAPPDATA $App) }
+    foreach ($dir in $dirs) {
+        if (-not $dir) { continue }
+        $file = Join-Path $dir 'config.xml'
+        if (Test-Path -LiteralPath $file) {
+            try { return [string]([xml](Get-Content -LiteralPath $file -Raw)).Config.ApiKey } catch { }
+        }
+    }
+    return ''
+}
+if (-not $RadarrApiKey) { $RadarrApiKey = Get-ArrApiKey 'Radarr' $RadarrDataDir }
+if (-not $SonarrApiKey) { $SonarrApiKey = Get-ArrApiKey 'Sonarr' $SonarrDataDir }
+if ($RadarrUrl -and -not $RadarrApiKey) { Write-Warning "No Radarr API key found, so Radarr is skipped. Set `$RadarrApiKey at the top of $PSCommandPath if you use it." }
+if ($SonarrUrl -and -not $SonarrApiKey) { Write-Warning "No Sonarr API key found, so Sonarr is skipped. Set `$SonarrApiKey at the top of $PSCommandPath if you use it." }
+if (-not $PlexToken) {
+    throw "No Plex token found. Set `$PlexToken at the top of $PSCommandPath (Plex Web > any item > ... > Get Info > View XML: X-Plex-Token in the address bar)."
+}
 if (-not (($RadarrUrl -and $RadarrApiKey) -or ($SonarrUrl -and $SonarrApiKey))) {
-    throw 'Give -RadarrUrl/-RadarrApiKey and/or -SonarrUrl/-SonarrApiKey.'
+    throw "No Radarr or Sonarr API key found. Set `$RadarrApiKey and/or `$SonarrApiKey at the top of $PSCommandPath."
 }
 # Windows PowerShell 5.1 serialises arrays oddly in ConvertTo-Json without this.
 if ($PSVersionTable.PSVersion.Major -lt 6) { Remove-TypeData System.Array -ErrorAction SilentlyContinue }
@@ -393,7 +450,7 @@ if (-not $Fix) {
 }
 if ($fixes.Count -eq 0) { Write-Host 'Nothing to fix.'; return }
 
-if (-not $WhatIfPreference -and -not $Force) {
+if ($AskToConfirm -and -not $WhatIfPreference -and -not $Force) {
     $fixes | Select-Object -First 10 | ForEach-Object { Write-Host "  $($_.App): $($_.Title)`n      $($_.ArrPath)  ->  $($_.NewArrPath)" }
     if ($fixes.Count -gt 10) { Write-Host "  ... and $($fixes.Count - 10) more (see the report)" }
     $answer = Read-Host "Update $($fixes.Count) path(s) in Radarr/Sonarr (files are not moved)? Type YES to continue"

@@ -10,6 +10,7 @@
   Items Radarr/Sonarr don't recognise are left where they are.
 
   Usage:
+    Filebot-Arr.ps1                         # Movies, then TV (no input needed)
     Filebot-Arr.ps1 -Mode Movies            # every item in the Movies download folder
     Filebot-Arr.ps1 -Mode TV                # every item in the TV download folder
     Filebot-Arr.ps1 -Mode TV -Path "D:\Downloads\TV\Some.Show.S01"   # one item
@@ -21,7 +22,8 @@
       Filebot-Arr.ps1 -Mode Movies -MoviesDownloads "D:\Torrents\Movies"
 #>
 param(
-    [Parameter(Mandatory)][ValidateSet('Movies', 'TV')][string]$Mode,
+    # Which downloads to process: Movies, TV, or Both (the default when nothing is given).
+    [ValidateSet('Both', 'Movies', 'TV')][string]$Mode = 'Both',
     [string]$Path,
     [switch]$Test,
 
@@ -44,12 +46,30 @@ param(
     [string]$SonarrApiKey    = '',
 
     # Radarr's and Sonarr's data folders, used to find config.xml when the key above is empty.
-    [string]$RadarrDataDir   = 'C:\ProgramData\Radarr',
-    [string]$SonarrDataDir   = 'C:\ProgramData\Sonarr'
+    [string]$RadarrDataDir   = (Join-Path $env:ProgramData 'Radarr'),
+    [string]$SonarrDataDir   = (Join-Path $env:ProgramData 'Sonarr')
 
     # ===============================================================================
 )
 $ErrorActionPreference = 'Stop'
+
+# No -Mode: run the Movies pass, then the TV pass, with the same settings.
+if ($Mode -eq 'Both') {
+    if ($Path) { throw '-Path needs -Mode Movies or -Mode TV.' }
+    $failed = 0
+    foreach ($m in 'Movies', 'TV') {
+        Write-Host "########## $m ##########" -ForegroundColor Cyan
+        $passArgs = @{}
+        foreach ($k in $PSBoundParameters.Keys) { $passArgs[$k] = $PSBoundParameters[$k] }
+        $passArgs['Mode'] = $m
+        try {
+            & $PSCommandPath @passArgs
+            $failed += [int]$LASTEXITCODE
+        }
+        catch { Write-Warning "$m pass stopped: $($_.Exception.Message)"; $failed++ }
+    }
+    exit $failed
+}
 
 $FileBot  = $FileBotPath
 $VideoExt = '.mkv', '.mp4', '.avi', '.m4v', '.mov', '.wmv', '.ts', '.m2ts'
