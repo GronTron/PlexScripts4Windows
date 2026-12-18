@@ -21,6 +21,8 @@ into the folders Radarr and Sonarr already use for each movie and series, so Ple
 22H2. The public version (settings block, both passes when no `-Mode` is given, unfinished-download report) was then
 run there with `-Test` on 31 queued downloads: both passes completed without errors, and no unfinished-download
 warnings appeared because the downloads still in progress had no finished video and were skipped as before.
+That run also showed four TV downloads containing only `readme\readme.mkv`, with a resolution that didn't match the
+release name; the suspicious-file warnings were added after it and haven't been run on the server yet.
 
 ## Files
 
@@ -70,6 +72,7 @@ All server-specific paths and addresses are settings at the top of each script, 
 | `$RadarrApiKey` / `$SonarrApiKey` | empty | API keys. Leave empty to read them from `config.xml` |
 | `$RadarrDataDir` / `$SonarrDataDir` | `C:\ProgramData\Radarr` / `C:\ProgramData\Sonarr` | Where Radarr/Sonarr keep `config.xml` |
 | `$RecentMinutes` | `10` | Files changed this recently are reported as possibly unfinished (see below). 0 = don't check the age |
+| `$FFprobePath` | empty | Path to `ffprobe.exe`, used only to compare a file's resolution with its release name. Empty = look on PATH; skipped if not found |
 
 Where the movies and TV end up is not set here: the script uses each movie's or series' folder from
 Radarr/Sonarr, so your library locations only need to be right in those apps.
@@ -128,6 +131,19 @@ setups differ (some clients write straight to the final name, some keep files op
 only reports. If you see these warnings often, have your download client keep unfinished downloads in a separate
 folder and move them into the download folder only when complete, and check moved files with
 [`Find-CorruptMedia.ps1`](../Health/).
+
+### Suspicious files (possibly fake releases)
+
+Fake releases often contain a single video called `readme.mkv`, a bundled program, or a file that isn't what its
+name says. Every video about to be moved is also checked for:
+
+- a name like `readme`, `password`, `codec`, `setup` or `install`, or a `readme` folder
+- a program or shortcut in the download (`.exe`, `.scr`, `.lnk`, `.bat`, `.msi` and similar)
+- a size under 25 MB, too small for a movie or episode
+- a resolution that doesn't match the release name (e.g. named 720p but the video is 1920x1080), if ffprobe is installed
+
+These are reported the same way (a warning for each, then a count and list) and **still moved as usual**. Check them
+before playing, and never run a program that came with a video download.
 
 ### Naming examples
 

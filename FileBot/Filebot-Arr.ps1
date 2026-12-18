@@ -51,7 +51,11 @@ param(
 
     # Files changed within this many minutes are reported as possibly unfinished. They are still
     # moved: this only reports, so it works with any download client and setup.
-    [int]$RecentMinutes      = 10
+    [int]$RecentMinutes      = 10,
+
+    # Full path to ffprobe.exe (from FFmpeg), used only to compare a file's real resolution with its
+    # release name. Empty = look for it on PATH; the check is skipped if it isn't found.
+    [string]$FFprobePath     = ''
 
     # ===============================================================================
 )
@@ -192,12 +196,67 @@ function Test-Unfinished($item, $file) {
         $unfinished.Add([pscustomobject]@{ File = $file.FullName; Reasons = ($why -join '; ') })
     }
 }
+# Signs of a fake release (a "readme" video, a bundled program, a video that isn't what its name says).
+# Also reported only - nothing is skipped because of them.
+$ProgramExt = '.exe', '.scr', '.lnk', '.bat', '.cmd', '.com', '.msi', '.vbs', '.js', '.ps1', '.pif'
+$suspicious = New-Object System.Collections.Generic.List[object]
+$ffprobe = $null
+if ($FFprobePath) { if (Test-Path -LiteralPath $FFprobePath -PathType Leaf) { $ffprobe = $FFprobePath } }
+else {
+    $cmd = Get-Command ffprobe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($cmd) { $ffprobe = $cmd.Source }
+    elseif ($env:LOCALAPPDATA -and (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links\ffprobe.exe'))) {
+        $ffprobe = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links\ffprobe.exe'
+    }
+}
+function Get-ResolutionTier([int]$Height) {
+    if ($Height -ge 1600) { return 2160 }; if ($Height -ge 900) { return 1080 }; if ($Height -ge 650) { return 720 }; return 480
+}
+function Test-Suspicious($item, $file) {
+    $why = @()
+    $base = [IO.Path]::GetFileNameWithoutExtension($file.Name)
+    $rel  = if ($item.PSIsContainer) { $file.FullName.Substring($item.FullName.Length) } else { $file.Name }
+    if ($base -match '(?i)^(read[ ._-]?me|password|codec|setup|install)$' -or $rel -match '(?i)[\\/]read[ ._-]?me[\\/]') {
+        $why += "video is named '$($file.Name)', typical of fake releases"
+    }
+    if ($item.PSIsContainer) {
+        $progs = @(Get-ChildItem -LiteralPath $item.FullName -Recurse -File -ErrorAction SilentlyContinue |
+            Where-Object { $ProgramExt -contains $_.Extension.ToLower() })
+        if ($progs.Count -gt 0) { $why += "download includes a program or shortcut ($($progs[0].Name)) - don't run it" }
+    }
+    if ($file.Length -gt 0 -and $file.Length -lt 25MB) { $why += ('only {0:N1} MB, too small for a movie or episode' -f ($file.Length / 1MB)) }
+    # Release name says 720p/1080p/2160p, but the file is something else.
+    $named = [regex]::Match("$($item.Name) $($file.Name)", '(?i)\b(2160|1080|720|576|480)p\b')
+    if ($ffprobe -and $named.Success -and $file.Length -gt 0) {
+        try {
+            $wh = (& $ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 $file.FullName 2>$null | Select-Object -First 1)
+            if ($wh -match '^(\d+),(\d+)') {
+                $h = [Math]::Max([int]$Matches[2], [int]([int]$Matches[1] * 9 / 16))
+                $namedTier = Get-ResolutionTier ([int]$named.Groups[1].Value)
+                $realTier  = Get-ResolutionTier $h
+                if ($namedTier -ne $realTier) { $why += "name says $($named.Groups[1].Value)p but the video is $($Matches[1])x$($Matches[2])" }
+            }
+        } catch { }
+    }
+    if ($why.Count -gt 0) {
+        $verb = if ($Test) { 'would be moved' } else { 'moved anyway' }
+        Write-Warning "Suspicious ($verb): $($file.Name) - $($why -join '; ')"
+        $suspicious.Add([pscustomobject]@{ File = $file.FullName; Reasons = ($why -join '; ') })
+    }
+}
+
 function Write-UnfinishedSummary {
-    if ($unfinished.Count -eq 0) { return }
     $verb = if ($Test) { 'would be moved' } else { 'were moved' }
-    Write-Host ''
-    Write-Host ("Possibly unfinished files: {0} ({1} as usual; check them, e.g. with Find-CorruptMedia.ps1)" -f $unfinished.Count, $verb) -ForegroundColor Yellow
-    foreach ($u in $unfinished) { Write-Host ("  {0}`n      {1}" -f $u.File, $u.Reasons) -ForegroundColor Yellow }
+    if ($unfinished.Count -gt 0) {
+        Write-Host ''
+        Write-Host ("Possibly unfinished files: {0} ({1} as usual; check them, e.g. with Find-CorruptMedia.ps1)" -f $unfinished.Count, $verb) -ForegroundColor Yellow
+        foreach ($u in $unfinished) { Write-Host ("  {0}`n      {1}" -f $u.File, $u.Reasons) -ForegroundColor Yellow }
+    }
+    if ($suspicious.Count -gt 0) {
+        Write-Host ''
+        Write-Host ("Suspicious files, possibly fake releases: {0} ({1} as usual; check them before playing, and don't run any program in the download)" -f $suspicious.Count, $verb) -ForegroundColor Yellow
+        foreach ($u in $suspicious) { Write-Host ("  {0}`n      {1}" -f $u.File, $u.Reasons) -ForegroundColor Yellow }
+    }
 }
 
 $items = if ($Path) { Get-Item -LiteralPath $Path } else { Get-ChildItem -LiteralPath $cfg.Downloads }
@@ -211,7 +270,7 @@ foreach ($item in $items) {
     $match = Find-LibraryItem $item.Name
     if ($match) {
         Write-Host "[$($cfg.App)] $($item.Name) -> $($match.title)"
-        foreach ($v in $videos) { Test-Unfinished $item $v }
+        foreach ($v in $videos) { Test-Unfinished $item $v; Test-Suspicious $item $v }
         foreach ($f in @($videos) + @(Get-Subs $item)) { Add-Job $match $f.FullName }
         continue
     }
@@ -219,7 +278,7 @@ foreach ($item in $items) {
     $found = $false
     foreach ($v in $videos) {
         $m = Find-LibraryItem $v.Name
-        if ($m) { Test-Unfinished $item $v; Add-Job $m $v.FullName; $found = $true; Write-Host "[$($cfg.App)] $($v.Name) -> $($m.title)" }
+        if ($m) { Test-Unfinished $item $v; Test-Suspicious $item $v; Add-Job $m $v.FullName; $found = $true; Write-Host "[$($cfg.App)] $($v.Name) -> $($m.title)" }
     }
     if (-not $found) { Write-Warning "Not in $($cfg.App), skipped: $($item.Name)" }
 }
