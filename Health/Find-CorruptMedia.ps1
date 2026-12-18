@@ -78,6 +78,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# Same spelling whatever was typed (-CheckLevel decode), so cache entries always match.
+$CheckLevel = if ($CheckLevel -eq 'Decode') { 'Decode' } else { 'Quick' }
 
 # ---------------- Fill in settings left empty above ----------------
 if (-not $PlexToken) {
