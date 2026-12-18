@@ -7,8 +7,14 @@ PowerShell and batch scripts for managing a Plex library on Windows alongside Ra
 | Path | What it does |
 |---|---|
 | [`FileBot/`](FileBot/) | Renames finished downloads with FileBot and moves them into the matching Radarr/Sonarr folders. See the [FileBot README](FileBot/README.md). |
-| `Remove-EmptyFolders.ps1` | Removes folders under a library root that contain no video files. Set `$whatIf = $true` to preview. |
+| `Remove-EmptyFolders.ps1` | Removes folders under your library roots that contain no video files. Set your library folders in `$Path` at the top (or pass `-Path`), and run with `-WhatIf` to preview. |
 | `legacy/` | Older one-liners kept for reference. |
+
+## Setting it up for your server
+
+Every script keeps its paths, addresses and keys in a `CONFIGURATION` block at the top. Edit those values to
+match your server; you can also pass any of them as parameters for a one-off run. The defaults are just the
+author's setup (`E:\Downloads\...`, `G:\TV` and so on).
 
 ## Keys and tokens
 

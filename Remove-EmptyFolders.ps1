@@ -1,8 +1,22 @@
-# Set to $true to test the script (shows what would be removed, deletes nothing)
-$whatIf = $false
+<#
+  Removes folders under your Plex library roots that contain no video files
+  (leftover .nfo/.jpg/.srt-only folders and empty folders). The roots
+  themselves are never removed.
 
-# Root folder to clean up. The root itself is never removed.
-$rootPath = "G:\TV"
+  Usage:
+    .\Remove-EmptyFolders.ps1 -WhatIf                  # preview, deletes nothing
+    .\Remove-EmptyFolders.ps1                          # clean the folders set below
+    .\Remove-EmptyFolders.ps1 -Path 'D:\Media\Movies'  # clean other folders
+#>
+[CmdletBinding(SupportsShouldProcess)]
+param(
+    # ================= CONFIGURATION: change these for your server =================
+
+    # Library root folder(s) to clean up. Add more separated by commas.
+    [string[]]$Path = @('G:\TV')
+
+    # ===============================================================================
+)
 
 # File extensions that count as video files
 $videoExtensions = @(
@@ -36,10 +50,18 @@ Function Remove-FoldersWithoutVideo([string]$path)
             # No video anywhere inside: remove the folder and everything in it
             # Exclude folder: If (-Not($subFolder.FullName.Contains("DfsrPrivate")))
             Write-Host "Removing folder without video '$($subFolder.FullName)'"
-            Remove-Item -Force -Recurse -LiteralPath $subFolder.FullName -WhatIf:$whatIf
+            Remove-Item -Force -Recurse -LiteralPath $subFolder.FullName
         }
     }
 }
 
 # Run the script
-Remove-FoldersWithoutVideo -path $rootPath
+Foreach ($root in $Path)
+{
+    If (-Not (Test-Path -LiteralPath $root -PathType Container))
+    {
+        Write-Warning "Folder not found, skipped: '$root'. Check -Path at the top of $PSCommandPath."
+        Continue
+    }
+    Remove-FoldersWithoutVideo -path $root
+}

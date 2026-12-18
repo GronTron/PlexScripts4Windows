@@ -35,14 +35,37 @@ TheMovieDB some shows (anime especially) get different numbering and FileBot can
 
 ## Setup
 
-Open `Filebot-Arr.ps1` and check the `$Settings` block at the top:
+All server-specific paths and addresses are settings at the top of each script, in a block marked
+`CONFIGURATION`. Change them once to match your server and leave the rest of the script alone.
 
-- **`ApiKey`**: leave it empty and the script reads the key from `C:\ProgramData\Radarr\config.xml` /
-  `C:\ProgramData\Sonarr\config.xml`. If yours live elsewhere, paste the key in locally
-  (Radarr/Sonarr > Settings > General). **Don't commit real keys to this repo.**
-- **`Downloads`**: the folder your download client drops finished movies or TV into.
-- **`Url`**: change if Radarr/Sonarr aren't on the default ports.
-- **`Format`**: the FileBot naming format, relative to the movie or series folder.
+### `Filebot-Arr.ps1`
+
+| Setting | Default | What it is |
+|---|---|---|
+| `$MoviesDownloads` | `E:\Downloads\Movies` | Folder your download client puts finished movies in |
+| `$TVDownloads` | `E:\Downloads\TV` | Folder your download client puts finished TV in |
+| `$FileBotPath` | `C:\Program Files\FileBot\filebot.exe` | FileBot executable |
+| `$RadarrUrl` | `http://localhost:7878` | Radarr address |
+| `$SonarrUrl` | `http://localhost:8989` | Sonarr address |
+| `$RadarrApiKey` / `$SonarrApiKey` | empty | API keys. Leave empty to read them from `config.xml` |
+| `$RadarrDataDir` / `$SonarrDataDir` | `C:\ProgramData\Radarr` / `C:\ProgramData\Sonarr` | Where Radarr/Sonarr keep `config.xml` |
+
+Where the movies and TV end up is not set here: the script uses each movie's or series' folder from
+Radarr/Sonarr, so your library locations only need to be right in those apps.
+
+Every setting can also be passed on the command line for a one-off run, without editing the file:
+
+```powershell
+.\Filebot-Arr.ps1 -Mode Movies -MoviesDownloads "D:\Torrents\Movies" -RadarrUrl "http://192.168.1.20:7878"
+```
+
+If FileBot, the download folder or an API key can't be found, the script stops and names the setting to fix.
+**Don't commit real API keys to this repo.** The naming format (`Format`) is in the `$Settings` block if you
+want different file names.
+
+### `Filebot-CleanDownloads.bat`
+
+Set `FILEBOT`, `TV_DOWNLOADS` and `MOVIES_DOWNLOADS` at the top of the file.
 
 ## Usage
 

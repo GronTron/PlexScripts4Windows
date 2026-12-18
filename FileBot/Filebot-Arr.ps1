@@ -12,26 +12,55 @@
   Usage:
     Filebot-Arr.ps1 -Mode Movies            # every item in the Movies download folder
     Filebot-Arr.ps1 -Mode TV                # every item in the TV download folder
-    Filebot-Arr.ps1 -Mode TV -Path "E:\Downloads\TV\Some.Show.S01"   # one item
+    Filebot-Arr.ps1 -Mode TV -Path "D:\Downloads\TV\Some.Show.S01"   # one item
     add -Test to see what would happen without moving anything
+
+  Setup:
+    Change the values in the CONFIGURATION section of the param() block below
+    to match your server, or pass any of them on the command line, e.g.
+      Filebot-Arr.ps1 -Mode Movies -MoviesDownloads "D:\Torrents\Movies"
 #>
 param(
     [Parameter(Mandatory)][ValidateSet('Movies', 'TV')][string]$Mode,
     [string]$Path,
-    [switch]$Test
+    [switch]$Test,
+
+    # ================= CONFIGURATION: change these for your server =================
+
+    # Folders your download client puts finished movies and TV episodes in.
+    [string]$MoviesDownloads = 'E:\Downloads\Movies',
+    [string]$TVDownloads     = 'E:\Downloads\TV',
+
+    # Where FileBot is installed.
+    [string]$FileBotPath     = 'C:\Program Files\FileBot\filebot.exe',
+
+    # Radarr and Sonarr addresses.
+    [string]$RadarrUrl       = 'http://localhost:7878',
+    [string]$SonarrUrl       = 'http://localhost:8989',
+
+    # API keys. Leave empty to read them from each app's config.xml (below).
+    # Don't commit real keys to a public repo.
+    [string]$RadarrApiKey    = '',
+    [string]$SonarrApiKey    = '',
+
+    # Radarr's and Sonarr's data folders, used to find config.xml when the key above is empty.
+    [string]$RadarrDataDir   = 'C:\ProgramData\Radarr',
+    [string]$SonarrDataDir   = 'C:\ProgramData\Sonarr'
+
+    # ===============================================================================
 )
 $ErrorActionPreference = 'Stop'
 
-$FileBot  = 'C:\Program Files\FileBot\filebot.exe'
+$FileBot  = $FileBotPath
 $VideoExt = '.mkv', '.mp4', '.avi', '.m4v', '.mov', '.wmv', '.ts', '.m2ts'
 
-# ApiKey: leave empty to read it from C:\ProgramData\<App>\config.xml
 $Settings = @{
     Movies = @{
         App       = 'Radarr'
-        Url       = 'http://localhost:7878'
-        ApiKey    = ''
-        Downloads = 'E:\Downloads\Movies'
+        Url       = $RadarrUrl.TrimEnd('/')
+        ApiKey    = $RadarrApiKey
+        DataDir   = $RadarrDataDir
+        Downloads = $MoviesDownloads
         Db        = 'TheMovieDB'
         IdField   = 'tmdbId'
         # relative to the movie's folder in Radarr
@@ -39,9 +68,10 @@ $Settings = @{
     }
     TV = @{
         App       = 'Sonarr'
-        Url       = 'http://localhost:8989'
-        ApiKey    = ''
-        Downloads = 'E:\Downloads\TV'
+        Url       = $SonarrUrl.TrimEnd('/')
+        ApiKey    = $SonarrApiKey
+        DataDir   = $SonarrDataDir
+        Downloads = $TVDownloads
         # TheTVDB, because Sonarr numbers seasons/episodes the TVDB way. With
         # TheMovieDB::TV, shows like Bleach, One Piece and The Kitchen get
         # different numbers and FileBot overwrites the wrong episodes.
@@ -55,10 +85,16 @@ $Settings = @{
 $cfg = $Settings[$Mode]
 
 if (-not $cfg.ApiKey) {
-    try { $cfg.ApiKey = ([xml](Get-Content "C:\ProgramData\$($cfg.App)\config.xml" -Raw)).Config.ApiKey } catch { }
+    try { $cfg.ApiKey = ([xml](Get-Content (Join-Path $cfg.DataDir 'config.xml') -Raw)).Config.ApiKey } catch { }
 }
 if (-not $cfg.ApiKey) {
-    throw "No $($cfg.App) API key. Paste it into ApiKey at the top of $PSCommandPath ($($cfg.App) > Settings > General)."
+    throw "No $($cfg.App) API key. Set -$($cfg.App)ApiKey at the top of $PSCommandPath ($($cfg.App) > Settings > General), or point -$($cfg.App)DataDir at the folder holding its config.xml."
+}
+if (-not (Test-Path -LiteralPath $FileBot -PathType Leaf)) {
+    throw "FileBot not found at '$FileBot'. Set -FileBotPath at the top of $PSCommandPath."
+}
+if (-not $Path -and -not (Test-Path -LiteralPath $cfg.Downloads -PathType Container)) {
+    throw "Download folder '$($cfg.Downloads)' not found. Set -$($Mode)Downloads at the top of $PSCommandPath."
 }
 
 function Invoke-Arr([string]$Method, [string]$Endpoint, $Body) {
