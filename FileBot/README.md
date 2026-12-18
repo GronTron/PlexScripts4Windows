@@ -9,6 +9,8 @@
 > particular purpose. The author accepts no responsibility or liability for data loss, damage or any other
 > problem that results from using them.
 
+**Tested on:** these scripts were tested against a real Plex Media Server running on Windows 10 22H2.
+
 Scripts that take finished downloads, rename them with [FileBot](https://www.filebot.net/), and move them
 into the folders Radarr and Sonarr already use for each movie and series, so Plex picks them up with clean names.
 

@@ -9,6 +9,8 @@
 > particular purpose. The author accepts no responsibility or liability for data loss, damage or any other
 > problem that results from using them.
 
+**Tested on:** these scripts were tested against a real Plex Media Server running on Windows 10 22H2.
+
 Find media whose audio won't play as surround on your sound system, then replace or remove it.
 The defaults suit a Klipsch Flexus Core 300 soundbar, but the list of formats is a setting, so they work
 for any receiver or soundbar.

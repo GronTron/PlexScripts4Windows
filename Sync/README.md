@@ -9,6 +9,8 @@
 > particular purpose. The author accepts no responsibility or liability for data loss, damage or any other
 > problem that results from using them.
 
+**Tested on:** these scripts were tested against a real Plex Media Server running on Windows 10 22H2.
+
 | File | What it does |
 |---|---|
 | `Sync-ArrPathsWithPlex.ps1` | Checks that every movie and show folder in Plex matches the path Radarr/Sonarr have for it, and with `-Fix` updates Radarr/Sonarr to the folder Plex uses. |

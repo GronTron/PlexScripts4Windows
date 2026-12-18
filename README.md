@@ -11,6 +11,8 @@ PowerShell and batch scripts for managing a Plex library on Windows alongside Ra
 > particular purpose. The author accepts no responsibility or liability for data loss, damage or any other
 > problem that results from using them.
 
+**Tested on:** these scripts were tested against a real Plex Media Server running on Windows 10 22H2.
+
 ## Folders and scripts
 
 | Path | What it does |
