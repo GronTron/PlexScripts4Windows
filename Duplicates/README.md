@@ -19,27 +19,19 @@
   predicted). The other groups were genuine duplicates, mostly the same episode in two qualities side by side. In
   18 groups one copy couldn't be read; all 18 were also reported "Unreadable" by `Find-CorruptMedia.ps1`, and the
   Review reason now says the copy may be damaged rather than suggesting installing ffprobe.
-- `Remove-MediaDuplicates.ps1`: the public version was run with `-WhatIf`. It picked the newest report and listed
-  exactly that report's Delete rows: 2,295 files, about 1.5 TB. Checks on the report found no group with a Delete
-  but no Keep, no group mixing 4K and HD folders, and no hard-linked file marked Delete. It hasn't deleted anything
-  for real yet.
-- That check also found a wrong label in `Find-MediaDuplicates.ps1`. 377 rows said "kept by tiebreaker (Larger)" but
-  kept the smaller copy, because the copy Radarr/Sonarr tracks wins first (as described below). Those rows now
-  say why.
-- A real run of `Remove-MediaDuplicates.ps1 -First 20` worked: it sent exactly 20 files to the Recycle Bin and
-  logged each one. But that log showed `Find-MediaDuplicates.ps1` ignored audio. In 8 of the 20 it deleted a
-  Dolby/DTS copy and kept an AAC one, and the author's soundbar can't play AAC. It now compares audio (see
-  `$CompareAudio` and `$AvoidAudioCodecs`). The new version was then run: all 8 of those copies (and 2 more with
-  better audio than their file names said) are now marked Keep. Audio was read for every file ffprobe could open,
-  and in every Delete row the kept copy has audio at least as good, or a higher resolution. When the better-audio
-  copy isn't the one Radarr/Sonarr tracks and sits in another folder, the row is marked Review instead of Delete.
-- Real runs of `-First 10` and `-First 200` removed exactly the report's Delete rows (312 GB). They showed that
-  `BeforeSource` let small audio differences outrank better video: a BluRay with DD 5.1 was deleted for a WEB-DL
-  with DD+ 5.1. Before the source, `BeforeSource` now compares only surround vs stereo and formats in
-  `$AvoidAudioCodecs`.
-- The next report showed same-folder copies where a much smaller file was kept only because Sonarr tracked it
-  (Outlander kept 0.5 GB over 1.9 GB). Now the tracked copy only wins when the copies are in different folders.
-  In the same folder `$TieBreaker` decides, and the rescan after removing picks up the kept copy.
+- `Remove-MediaDuplicates.ps1`: **fully tested.** A `-WhatIf` run listed exactly the newest report's Delete rows.
+  Then real runs in batches with `-First` (20, 10, 200 and 200 files) used the Recycle Bin as intended. The first
+  20 were restored after the audio check below; the other runs removed 410 files, about 488 GB. Every file removed was a Delete row in that report, every group still had its kept copy, files already
+  gone were skipped, and each run wrote a log and asked Radarr/Sonarr to rescan.
+- Fixes to `Find-MediaDuplicates.ps1` that came out of those runs, each confirmed by a new report:
+  - It now compares audio (`$CompareAudio`, `$AvoidAudioCodecs`). The first batch showed it had deleted Dolby/DTS
+    copies and kept AAC ones the author's soundbar can't play. Those files were restored and are now kept.
+  - `BeforeSource` puts only big audio differences (surround vs stereo, an avoided format) ahead of the source and
+    HDR, so a BluRay or HDR copy isn't deleted for a slightly different Dolby track.
+  - The copy Radarr/Sonarr tracks only beats a larger copy when they're in different folders. In the same folder
+    the larger copy is kept and the rescan picks it up.
+  - A wrong reason label ("kept by tiebreaker (Larger)" on rows decided by which copy Radarr/Sonarr tracks) was
+    corrected.
 
 Find duplicate movies and TV episodes in your library, keep the best copy, and remove the rest.
 It's two steps: **find** writes a report you can review and edit, then **remove** acts only on that report.
