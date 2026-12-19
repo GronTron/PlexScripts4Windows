@@ -37,6 +37,9 @@
   `BeforeSource` let small audio differences outrank better video: a BluRay with DD 5.1 was deleted for a WEB-DL
   with DD+ 5.1. Before the source, `BeforeSource` now compares only surround vs stereo and formats in
   `$AvoidAudioCodecs`.
+- The next report showed same-folder copies where a much smaller file was kept only because Sonarr tracked it
+  (Outlander kept 0.5 GB over 1.9 GB). Now the tracked copy only wins when the copies are in different folders.
+  In the same folder `$TieBreaker` decides, and the rescan after removing picks up the kept copy.
 
 Find duplicate movies and TV episodes in your library, keep the best copy, and remove the rest.
 It's two steps: **find** writes a report you can review and edit, then **remove** acts only on that report.
@@ -82,8 +85,8 @@ real resolution, codec, HDR and runtime.
 ```
 
 The best copy is chosen by resolution, then source (Remux > BluRay > WEB-DL > WEBRip > HDTV > DVD), then HDR,
-then PROPER/REPACK, then audio (with ffprobe; see `$CompareAudio`), then which file Radarr/Sonarr track, then
-`$TieBreaker`. Better audio means more channels first (5.1/7.1 beats stereo), then the format: lossless (TrueHD,
+then PROPER/REPACK, then audio (with ffprobe; see `$CompareAudio`), then which file Radarr/Sonarr track (only
+when the copies are in different folders), then `$TieBreaker`. Better audio means more channels first (5.1/7.1 beats stereo), then the format: lossless (TrueHD,
 DTS-HD MA, FLAC, PCM) beats DTS and Dolby Digital Plus, which beat Dolby Digital, which beats AAC, Opus and MP3.
 `$CompareAudio = 'BeforeSource'` also checks the big audio differences right after resolution: surround vs stereo,
 and a format in `$AvoidAudioCodecs` vs one that isn't. Smaller ones (DD vs DD+, DTS vs TrueHD) still come after HDR,

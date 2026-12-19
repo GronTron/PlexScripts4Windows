@@ -531,7 +531,10 @@ function Compare-Quality($a, $b) {
 function Compare-Candidate($a, $b) {
     $q = Compare-Quality $a $b
     if ($q -ne 0) { return $q }
-    if ($a.ArrTracked -ne $b.ArrTracked) { if ($a.ArrTracked) { return 1 } else { return -1 } }
+    # The copy Radarr/Sonarr tracks wins only when the copies are in different folders (deleting it would look
+    # like a missing file). In the same folder, the rescan after removing picks up the kept copy, so the
+    # tiebreaker (e.g. the larger file) decides.
+    if ($a.ArrTracked -ne $b.ArrTracked -and $a.Directory -ne $b.Directory) { if ($a.ArrTracked) { return 1 } else { return -1 } }
     switch ($TieBreaker) {
         'Larger'  { if ($a.SizeBytes -ne $b.SizeBytes) { return [Math]::Sign($a.SizeBytes - $b.SizeBytes) } }
         'Smaller' { if ($a.SizeBytes -ne $b.SizeBytes) { return [Math]::Sign($b.SizeBytes - $a.SizeBytes) } }
@@ -880,7 +883,7 @@ foreach ($g in $qualityGroups) {
         $notes  = New-Object System.Collections.Generic.List[string]
 
         if ((Compare-Quality $best $c) -gt 0) { $reason = "Lower quality than kept copy ($(Get-QualityLabel $best))" }
-        elseif ($best.ArrTracked -and -not $c.ArrTracked) { $reason = 'Same quality as kept copy - kept the copy Radarr/Sonarr tracks (checked before the tiebreaker)' }
+        elseif ($best.ArrTracked -and -not $c.ArrTracked -and $best.Directory -ne $c.Directory) { $reason = 'Same quality as kept copy - kept the copy Radarr/Sonarr tracks (checked before the tiebreaker)' }
         else { $reason = "Same quality as kept copy - kept by tiebreaker ($TieBreaker)" }
 
         if ($best.Resolution -eq 0 -or $c.Resolution -eq 0) {
