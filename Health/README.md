@@ -34,7 +34,14 @@ wasn't applied to decode output (1,507 MP4 chapter and 148 MP3 header rows), a f
 (e.g. `low_delay flag set incorrectly`), and some are expected when decoding starts a few seconds before the end
 (`Could not find ref with POC`, `mmco: unref short failure`). All three are now filtered. Replaying both reports
 through the new filter leaves 557 rows in 311 files: zeroed data, broken H.264 and files that end early. Of those,
-210 files weren't caught by the Quick check. This filtered version hasn't been re-run on the server yet.
+210 files weren't caught by the Quick check.
+
+The filtered version was then re-run on the server: it rechecked only the 1,633 previously flagged files (41
+minutes) and reported 592 decode-error rows in 395 files, most of them zeroed data. Two more end-only messages
+from decoding near the end (`Error constructing the frame RPS`, `no frame!`) are now ignored there, and "Too small"
+now allows HEVC, AV1 and VP9 about half the data of H.264. 34 efficient x265 encodes (e.g. 1080p South Park at
+70 MB per episode) had been flagged. Replaying that run through these changes leaves 535 rows in 353 files, and
+only 2 "Too small" files, both leftover `.sample.mkv` clips.
 
 **If you see many all-zero or damaged files:** that's the pattern of downloads moved before they finished
 (torrent clients reserve the whole file first and fill it in). Have your download client keep unfinished
@@ -53,7 +60,7 @@ downloads in a separate folder from the one FileBot, Radarr or Sonarr import fro
 | Unreadable | Error | ffprobe can't open the file or read its container |
 | No video stream | Error | The file has no video track |
 | No duration | Error | ffprobe can't work out how long it is |
-| Too small | Error | Far fewer bytes than its length and resolution need, usually a cut-off download (a 240p cartoon at 120 kbps is fine; a 1080p film at 300 kbps isn't) |
+| Too small | Error | Far fewer bytes than its length, resolution and codec need, usually a cut-off download (a 240p cartoon at 120 kbps is fine; a 1080p H.264 film at 300 kbps isn't). HEVC, AV1 and VP9 are allowed about half as much |
 | Damaged partway | Error | A run of zeros or a broken header partway through the file, usually a download that was moved before it finished |
 | Decode errors | Error | `Decode` level only: errors decoding the first or last seconds of video |
 | No audio stream | Warning | The file has no audio track |

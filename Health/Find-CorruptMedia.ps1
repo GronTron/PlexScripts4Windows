@@ -151,7 +151,7 @@ $harmlessRx = '(?i)Referenced QT chapter track not found|\[mp[23](float)? @ [0-9
 $harmlessDecodeRx = '(?i)^\s*\[null @|non monotonically increasing dts|low_delay flag set incorrectly|Cannot determine format of input .* after EOF|first frame is no keyframe|Last message repeated'
 # Decoding the end starts a few seconds before the end, usually mid-scene, so the first frames there can lack
 # the frames they refer to. These messages are expected at the end and only count at the start.
-$seekArtifactRx = '(?i)mmco: unref short failure|Could not find ref with POC|co located POCs unavailable|missing picture in access unit|number of reference frames .* exceeds max'
+$seekArtifactRx = '(?i)mmco: unref short failure|Could not find ref with POC|co located POCs unavailable|missing picture in access unit|number of reference frames .* exceeds max|Error constructing the frame RPS|no frame!'
 
 function Invoke-Tool([string]$Exe, [string]$Arguments) {
     # Runs ffprobe/ffmpeg, returns exit code + output, and stops it after $TimeoutSeconds.
@@ -227,7 +227,9 @@ function Test-MediaFile([IO.FileInfo]$f) {
         if ($rate -match '^(\d+)/(\d+)$' -and [double]$Matches[2] -gt 0) { $fps = [double]$Matches[1] / [double]$Matches[2] }
         if ($fps -le 0 -or $fps -gt 120) { $fps = 24 }
         $tooSmall = $false
-        if ($w -gt 0 -and $h -gt 0) { $tooSmall = ($kbps * 1000 / ($w * $h * $fps)) -lt 0.01 }
+        # HEVC, AV1 and VP9 need about half the data of H.264 for the same picture.
+        $minBpp = if (@('hevc', 'av1', 'vp9') -contains ([string]$v0.codec_name).ToLowerInvariant()) { 0.004 } else { 0.01 }
+        if ($w -gt 0 -and $h -gt 0) { $tooSmall = ($kbps * 1000 / ($w * $h * $fps)) -lt $minBpp }
         else { $tooSmall = $kbps -lt 150 }
         if ($tooSmall) {
             $problems.Add(@{ Severity = 'Error'; Problem = 'Too small'; Details = ("{0:N0} kbps for {1}x{2} over {3:N0} min - probably cut off" -f $kbps, $w, $h, ($duration / 60)) })

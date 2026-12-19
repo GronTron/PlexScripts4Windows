@@ -22,7 +22,7 @@ Sonarr). Each folder's README has the details.
 | `Library/Get-LibraryStats.ps1` | ✅ Public version, fixed after the first run and confirmed |
 | `Library/Find-UnmatchedItems.ps1` | ✅ Public version, fixed over three runs and confirmed on a fourth |
 | `Transcoding/Get-TranscodeRisk.ps1` | ✅ Public version, fast and full runs |
-| `Health/Find-CorruptMedia.ps1` | ✅ Public version, full Quick and full Decode runs; the latest Decode noise filter hasn't been re-run |
+| `Health/Find-CorruptMedia.ps1` | ✅ Public version, full Quick and full Decode runs, plus a re-run of the Decode filter; two small refinements since then haven't been re-run |
 | `Duplicates/`, `Subtitles/`, `Surround/`, `Sync/`, `Remove-EmptyFolders.ps1` | Original, private versions only. The public versions were remade (personal paths, keys and tokens removed; settings moved into a configuration block; prompts made optional) and haven't been re-tested |
 
 ## Folders and scripts
