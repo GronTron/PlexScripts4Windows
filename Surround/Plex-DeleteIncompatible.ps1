@@ -43,7 +43,7 @@ param(
     [switch]$Delete       = $false,
 
     # Ask you to type YES before changing anything. $false = run without stopping.
-    [bool]$AskToConfirm    = $false,
+    [bool]$AskToConfirm    = $false
 
     # ===============================================================================
 )

@@ -28,7 +28,7 @@ param(
     [string]$Csv     = (Join-Path (Join-Path $PSScriptRoot 'Reports') 'Plex_NoSurround.csv'),
 
     # $true = tell Radarr to search for better copies. $false = preview only, change nothing.
-    [switch]$Search  = $false,
+    [switch]$Search  = $false
 
     # ===============================================================================
 )
