@@ -55,11 +55,46 @@ param(
 
     # Full path to ffprobe.exe (from FFmpeg), used only to compare a file's real resolution with its
     # release name. Empty = look for it on PATH; the check is skipped if it isn't found.
-    [string]$FFprobePath     = ''
+    [string]$FFprobePath     = '',
+
+    # Each run writes everything shown on screen to a dated log here (Filebot-Arr_<date>_<time>.log).
+    # Empty = no log.
+    [string]$LogFolder       = (Join-Path $PSScriptRoot 'Logs'),
+
+    # Logs older than this many days are deleted from $LogFolder. 0 = keep them all.
+    [int]$KeepLogDays        = 30,
 
     # ===============================================================================
+
+    # Used internally when one run starts the Movies and TV passes, so they share one log.
+    [switch]$NoLog
 )
 $ErrorActionPreference = 'Stop'
+
+# ---------------- Log ----------------
+$logPath = $null
+if ($LogFolder -and -not $NoLog) {
+    try {
+        [void][IO.Directory]::CreateDirectory($LogFolder)
+        if ($KeepLogDays -gt 0) {
+            Get-ChildItem -LiteralPath $LogFolder -Filter 'Filebot-Arr_*.log' -File -ErrorAction SilentlyContinue |
+                Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-$KeepLogDays) } | Remove-Item -Force -ErrorAction SilentlyContinue
+        }
+        $logPath = Join-Path $LogFolder ('Filebot-Arr_{0:yyyyMMdd_HHmmss}.log' -f (Get-Date))
+        Start-Transcript -LiteralPath $logPath | Out-Null
+    }
+    catch { Write-Warning "Couldn't start the log in '$LogFolder': $($_.Exception.Message)"; $logPath = $null }
+}
+function Stop-Log {
+    if ($script:logPath) {
+        Write-Host "Log: $script:logPath"
+        try { Stop-Transcript | Out-Null } catch { }
+        $script:logPath = $null
+    }
+}
+function Exit-Script([int]$Code) { Stop-Log; exit $Code }
+# If the script stops on an error, still close the log.
+trap { Stop-Log; break }
 
 # No -Mode: run the Movies pass, then the TV pass, with the same settings.
 if ($Mode -eq 'Both') {
@@ -70,13 +105,14 @@ if ($Mode -eq 'Both') {
         $passArgs = @{}
         foreach ($k in $PSBoundParameters.Keys) { $passArgs[$k] = $PSBoundParameters[$k] }
         $passArgs['Mode'] = $m
+        $passArgs['NoLog'] = $true
         try {
             & $PSCommandPath @passArgs
             $failed += [int]$LASTEXITCODE
         }
         catch { Write-Warning "$m pass stopped: $($_.Exception.Message)"; $failed++ }
     }
-    exit $failed
+    Exit-Script $failed
 }
 
 $FileBot  = $FileBotPath
@@ -283,7 +319,7 @@ foreach ($item in $items) {
     if (-not $found) { Write-Warning "Not in $($cfg.App), skipped: $($item.Name)" }
 }
 
-if ($jobs.Count -eq 0) { Write-Host 'Nothing to move.'; exit 0 }
+if ($jobs.Count -eq 0) { Write-Host 'Nothing to move.'; Write-UnfinishedSummary; Exit-Script 0 }
 
 $failed = 0
 foreach ($job in $jobs.Values) {
@@ -299,9 +335,13 @@ foreach ($job in $jobs.Values) {
         '--conflict', 'auto',
         '--output', $t.path,
         '--format', $cfg.Format)
-    & $FileBot @fbArgs
+    # Through PowerShell, so FileBot's output also goes into the log. Its error output shouldn't stop the script.
+    $ErrorActionPreference = 'Continue'
+    & $FileBot @fbArgs 2>&1 | ForEach-Object { if ($_ -is [System.Management.Automation.ErrorRecord]) { $_.Exception.Message } else { "$_" } } | Out-Host
+    $fbExit = $LASTEXITCODE
+    $ErrorActionPreference = 'Stop'
     if ($Test) { continue }   # FileBot exits 1 for --action test even when fine
-    if ($LASTEXITCODE -ne 0) { $failed++; continue }
+    if ($fbExit -ne 0) { $failed++; continue }
 
     if ($Mode -eq 'Movies') { $cmd = @{ name = 'RefreshMovie'; movieIds = @($t.id) } }
     else                    { $cmd = @{ name = 'RefreshSeries'; seriesId = $t.id } }
@@ -309,4 +349,4 @@ foreach ($job in $jobs.Values) {
     catch { Write-Warning "Moved, but couldn't ask $($cfg.App) to rescan: $_" }
 }
 Write-UnfinishedSummary
-exit $failed
+Exit-Script $failed

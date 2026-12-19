@@ -23,6 +23,8 @@ into the folders Radarr and Sonarr already use for each movie and series, so Ple
 - `Filebot-Movies.bat` and `Filebot-TV.bat` are unchanged from the versions used on that server.
 - `Filebot-CleanDownloads.bat`: the original was used on that server; the public version (same commands, with the
   paths moved into settings) hasn't been run there yet.
+- Logging (`$LogFolder` in `Filebot-Arr.ps1`, `LOGFOLDER` in `Filebot-CleanDownloads.bat`) was added after these
+  tests and hasn't been run on the server yet.
 
 ## Files
 
@@ -73,6 +75,8 @@ All server-specific paths and addresses are settings at the top of each script, 
 | `$RadarrDataDir` / `$SonarrDataDir` | `C:\ProgramData\Radarr` / `C:\ProgramData\Sonarr` | Where Radarr/Sonarr keep `config.xml` |
 | `$RecentMinutes` | `10` | Files changed this recently are reported as possibly unfinished (see below). 0 = don't check the age |
 | `$FFprobePath` | empty | Path to `ffprobe.exe`, used only to compare a file's resolution with its release name. Empty = look on PATH; skipped if not found |
+| `$LogFolder` | `Logs` next to the script | Each run writes everything shown on screen to `Filebot-Arr_<date>_<time>.log` here. Empty = no log |
+| `$KeepLogDays` | `30` | Older `Filebot-Arr_*.log` files in `$LogFolder` are deleted. 0 = keep all |
 
 Where the movies and TV end up is not set here: the script uses each movie's or series' folder from
 Radarr/Sonarr, so your library locations only need to be right in those apps.
@@ -89,7 +93,15 @@ want different file names.
 
 ### `Filebot-CleanDownloads.bat`
 
-Set `FILEBOT`, `TV_DOWNLOADS` and `MOVIES_DOWNLOADS` at the top of the file.
+Set `FILEBOT`, `TV_DOWNLOADS` and `MOVIES_DOWNLOADS` at the top of the file. `LOGFOLDER` (default: `Logs` next to
+the file) is where each run's output is saved as `Filebot-CleanDownloads_<date>_<time>.log`; it's also shown on screen
+when the run finishes. Leave it empty for no log.
+
+### Logs
+
+Both scripts save each run to the `Logs` folder, so you can check what happened after the window is closed:
+what was moved where, FileBot's own output, and the unfinished-download and suspicious-file lists. The log's path is
+shown at the end of each run. The `.bat` launchers run `Filebot-Arr.ps1`, so they're logged too.
 
 ## Usage
 
