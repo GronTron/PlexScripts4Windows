@@ -56,6 +56,7 @@ Windows user that runs Plex, and the Plex token is found in the registry. Settin
 | `$BadStereo` / `$IncludeMono` | `aac, mp3` / `$false` | Delete | Which stereo (and optionally mono) formats count as incompatible |
 | `$Delete` | `$false` | Delete | `$true` = move the files to the Recycle Bin |
 | `$AskToConfirm` | `$false` | Delete | `$true` = ask you to type DELETE first |
+| `$Limit` | `0` | Search, Delete | `-First 20` works too. Only search for / delete the first N movies, to try a real run on a few first. `0` = no limit |
 
 Every setting can also be passed on the command line, e.g. `-Library "Movies"` or `-Search`.
 

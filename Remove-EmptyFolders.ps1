@@ -15,6 +15,10 @@ param(
     # Library root folder(s) to clean up. Add more separated by commas.
     [string[]]$Path = @('G:\TV'),
 
+    # Only remove the first N folders, e.g. 20, to try it out on a few first. 0 = no limit.
+    # Also works as -First 20 on the command line.
+    [Alias('First')][int]$Limit = 0,
+
     # Ask you to type YES before deleting anything. $false = run without stopping.
     [bool]$AskToConfirm = $false
 
@@ -52,8 +56,10 @@ Function Remove-FoldersWithoutVideo([string]$path)
         {
             # No video anywhere inside: remove the folder and everything in it
             # Exclude folder: If (-Not($subFolder.FullName.Contains("DfsrPrivate")))
+            If ($Limit -gt 0 -and $script:removed -ge $Limit) { $script:skippedByLimit++; Continue }
             Write-Host "Removing folder without video '$($subFolder.FullName)'"
             Remove-Item -Force -Recurse -LiteralPath $subFolder.FullName
+            $script:removed++
         }
     }
 }
@@ -64,6 +70,7 @@ If ($AskToConfirm -and -not $WhatIfPreference)
     $answer = Read-Host "Permanently delete folders without video under $($Path -join ', ')? Type YES to continue"
     If ($answer -cne 'YES') { Write-Host 'Cancelled. Nothing was changed.'; Return }
 }
+$script:removed = 0; $script:skippedByLimit = 0
 Foreach ($root in $Path)
 {
     If (-Not (Test-Path -LiteralPath $root -PathType Container))
@@ -72,4 +79,8 @@ Foreach ($root in $Path)
         Continue
     }
     Remove-FoldersWithoutVideo -path $root
+}
+If ($script:skippedByLimit -gt 0)
+{
+    Write-Host "Stopped at `$Limit ($Limit folders). $($script:skippedByLimit) more folder(s) without video were left for the next run." -ForegroundColor Yellow
 }

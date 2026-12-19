@@ -103,6 +103,10 @@ param(
     [string]$SonarrApiKey  = '',
     [string]$SonarrDataDir = (Join-Path $env:ProgramData 'Sonarr'),
 
+    # Only remove the first N items, e.g. 20, to try it out on a few first. 0 = no limit.
+    # Also works as -First 20 on the command line.
+    [Alias('First')][int]$Limit = 0,
+
     # Ask you to type YES before changing anything. $false = run without stopping.
     [bool]$AskToConfirm    = $false,
 
@@ -326,11 +330,16 @@ foreach ($g in ($rows | Group-Object GroupId)) {
     }
 }
 
+$limitNote = ''
+if ($Limit -gt 0 -and $plan.Count -gt $Limit) {
+    $limitNote = "  Limited to the first $Limit of $($plan.Count) by `$Limit."
+    $plan = @($plan | Select-Object -First $Limit)
+}
 $totalBytes = [long](($plan | Measure-Object SizeBytes -Sum).Sum)
 $verb = switch ($mode) { 'Quarantine' { "Move to $QuarantinePath" } 'RecycleBin' { 'Send to Recycle Bin' } 'Permanent' { 'PERMANENTLY DELETE' } }
 
 Write-Host ''
-Write-Host ("{0}: {1} file(s), {2:N1} GB.  Skipped: {3}." -f $verb, $plan.Count, ($totalBytes / 1GB), $skipCount) -ForegroundColor Cyan
+Write-Host ("{0}: {1} file(s), {2:N1} GB.  Skipped: {3}.{4}" -f $verb, $plan.Count, ($totalBytes / 1GB), $skipCount, $limitNote) -ForegroundColor Cyan
 if ($plan.Count -eq 0) {
     if ($log.Count -gt 0 -and -not $WhatIfPreference) { $log | Export-Csv -LiteralPath $LogPath -NoTypeInformation -Encoding UTF8 }
     Write-Host 'Nothing to do.'

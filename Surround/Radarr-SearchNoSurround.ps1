@@ -27,6 +27,10 @@ param(
     # The report made by Plex-FindNoSurround.ps1.
     [string]$Csv     = (Join-Path (Join-Path $PSScriptRoot 'Reports') 'Plex_NoSurround.csv'),
 
+    # Only search for the first N movies, e.g. 20, to try it out on a few first. 0 = no limit.
+    # Also works as -First 20 on the command line.
+    [Alias('First')][int]$Limit = 0,
+
     # $true = tell Radarr to search for better copies. $false = preview only, change nothing.
     [switch]$Search  = $false
 
@@ -110,13 +114,19 @@ if ($notFound.Count) {
     $notFound | ForEach-Object { Write-Host "  $_" }
 }
 
+$toSearch = $list
+if ($Limit -gt 0 -and $list.Count -gt $Limit) {
+    $toSearch = @($list | Select-Object -First $Limit)
+    Write-Host "`$Limit is $Limit, so only the first $Limit movies above will be searched for." -ForegroundColor Yellow
+}
+
 if (-not $Search) {
     Write-Host ""
     Write-Host "Preview only - nothing was changed. Re-run with -Search to start the searches." -ForegroundColor Cyan
     exit 0
 }
 
-$ids = @($list | ForEach-Object { $_.Id })
+$ids = @($toSearch | ForEach-Object { $_.Id })
 for ($i = 0; $i -lt $ids.Count; $i += 50) {
     $batch = $ids[$i..([Math]::Min($i + 49, $ids.Count - 1))]
     $body = @{ name = "MoviesSearch"; movieIds = @($batch) } | ConvertTo-Json -Compress

@@ -42,6 +42,10 @@ param(
     # $true = move the files to the Recycle Bin. $false = preview only (writes the list, deletes nothing).
     [switch]$Delete       = $false,
 
+    # Only delete the first N items, e.g. 20, to try it out on a few first. 0 = no limit.
+    # Also works as -First 20 on the command line.
+    [Alias('First')][int]$Limit = 0,
+
     # Ask you to type YES before changing anything. $false = run without stopping.
     [bool]$AskToConfirm    = $false
 
@@ -149,6 +153,11 @@ Write-Host ""
 Write-Host "$($targets.Count) files to delete ($totalGB GB):" -ForegroundColor Green
 $targets | Group-Object Reason | Sort-Object Count -Descending | ForEach-Object { Write-Host ("  {0,-6} {1}" -f $_.Count, $_.Name) }
 Write-Host "Full list: $ListFile"
+if ($Limit -gt 0 -and $targets.Count -gt $Limit) {
+    $targets = @($targets | Sort-Object Library, Title | Select-Object -First $Limit)
+    $totalGB = [Math]::Round(($targets | Measure-Object SizeGB -Sum).Sum, 1)
+    Write-Host "`$Limit is $Limit, so only the first $Limit files on the list ($totalGB GB) will be deleted." -ForegroundColor Yellow
+}
 
 if (-not $Delete) {
     Write-Host ""

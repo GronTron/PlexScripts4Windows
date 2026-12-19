@@ -94,6 +94,10 @@ param(
     [string]$PlexUrl       = 'http://localhost:32400',
     [string]$PlexToken     = '',
 
+    # Only remove the first N items, e.g. 20, to try it out on a few first. 0 = no limit.
+    # Also works as -First 20 on the command line.
+    [Alias('First')][int]$Limit = 0,
+
     # Ask you to type YES before changing anything. $false = run without stopping.
     [bool]$AskToConfirm    = $false,
 
@@ -523,6 +527,10 @@ if ($mode -eq 'ReportOnly') {
     return
 }
 if ($toDelete.Count -eq 0) { Write-Host 'Nothing to delete.'; return }
+if ($Limit -gt 0 -and $toDelete.Count -gt $Limit) {
+    Write-Host "`$Limit is $Limit, so only the first $Limit of $($toDelete.Count) subtitle files will be removed." -ForegroundColor Yellow
+    $toDelete = @($toDelete | Select-Object -First $Limit)
+}
 
 $verb = switch ($mode) { 'Quarantine' { "Move to $QuarantinePath" } 'RecycleBin' { 'Send to Recycle Bin' } 'Permanent' { 'PERMANENTLY DELETE' } }
 if ($AskToConfirm -and -not $WhatIfPreference -and -not $Force) {

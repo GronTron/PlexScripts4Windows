@@ -55,6 +55,7 @@ and anything left empty is found automatically:
 | `$QuarantinePath` | empty | Folder for `$Action = 'Quarantine'` |
 | `$IncludeSidecars` / `$RemoveEmptyFolders` | `$false` | Also remove matching subtitles/NFO/artwork; remove folders left without video |
 | `$AskToConfirm` | `$false` | `$true` = ask you to type YES before removing anything |
+| `$Limit` | `0` | `-First 20` works too. Only remove the first N items, to try a real run on a few first. `0` = no limit |
 
 Every setting can also be passed on the command line, e.g. `-Path 'D:\Media\Movies'`.
 

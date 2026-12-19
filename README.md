@@ -44,7 +44,7 @@ Sonarr). Each folder's README has the details.
 | [`Health/`](Health/) | Finds video files that are empty, truncated or can't be read. |
 | [`Transcoding/`](Transcoding/) | Lists files likely to make Plex transcode on your players, and why. |
 | [`Library/`](Library/) | An HTML stats page of your libraries, and a report of unmatched or wrongly matched items. |
-| `Remove-EmptyFolders.ps1` | Removes folders under your library roots that contain no video files. Set your library folders in `$Path` at the top (or pass `-Path`), and run with `-WhatIf` to preview. To keep the preview, add `*>&1 \| Tee-Object preview.txt` (PowerShell 5.1 shows the "What if" lines on screen only; the folder list is saved). |
+| `Remove-EmptyFolders.ps1` | Removes folders under your library roots that contain no video files. Set your library folders in `$Path` at the top (or pass `-Path`), and run with `-WhatIf` to preview. `-First 20` removes only the first 20. To keep the preview, add `*>&1 \| Tee-Object preview.txt` (PowerShell 5.1 shows the "What if" lines on screen only; the folder list is saved). |
 | `legacy/` | Older one-liners kept for reference. |
 
 Each folder has its own README with setup and usage.
@@ -74,6 +74,11 @@ What a plain run does:
   rows to the Recycle Bin, and Remove-EmptyFolders **permanently** deletes folders with no video.
   Run these with `-WhatIf` (`-Test` for Filebot-Arr) first.
 - `$AskToConfirm = $true` makes the scripts that delete or change things ask before acting.
+- `$Limit` (or `-First 20` on the command line) makes those scripts change only the first N items, so you can try
+  a real run on a few and check the result before doing the rest. `0` (the default) means no limit. It's in
+  Remove-MediaDuplicates, Remove-EmptyFolders, Remove-NonEnglishSubtitles, Sync-ArrPathsWithPlex,
+  Plex-DeleteIncompatible and Radarr-SearchNoSurround. The FileBot scripts don't have it: FileBot itself has no
+  such option, so use `-Test` / `--action test` to preview instead.
 
 The FileBot and `Remove-EmptyFolders.ps1` defaults (`E:\Downloads\...`, `G:\TV`) are the author's setup.
 Change them for yours.

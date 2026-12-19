@@ -36,6 +36,7 @@ empty is found automatically:
 | `$RescanFirst` | `$true` | Have Radarr/Sonarr rescan their disks before comparing |
 | `$Fix` / `$AddRootFolders` | off | Apply the fixes; add new parent folders to Radarr/Sonarr's root folders |
 | `$AskToConfirm` | `$false` | `$true` = ask you to type YES before changing anything |
+| `$Limit` | `0` | `-First 20` works too. Only fix the first N items, to try a real run on a few first. `0` = no limit |
 
 If the token can't be found automatically: open any item in Plex Web > ⋯ > Get Info > View XML, and copy the
 `X-Plex-Token` value from the address bar. **Don't commit your token or API keys to this repo.**

@@ -106,6 +106,10 @@ param(
     # With -Fix, add any new parent folder to Radarr/Sonarr's root folders.
     [switch]$AddRootFolders,
 
+    # Only fix the first N items, e.g. 20, to try it out on a few first. 0 = no limit.
+    # Also works as -First 20 on the command line.
+    [Alias('First')][int]$Limit = 0,
+
     # Ask you to type YES before changing anything. $false = run without stopping.
     [bool]$AskToConfirm    = $false,
 
@@ -449,6 +453,10 @@ if (-not $Fix) {
     return
 }
 if ($fixes.Count -eq 0) { Write-Host 'Nothing to fix.'; return }
+if ($Limit -gt 0 -and $fixes.Count -gt $Limit) {
+    Write-Host "`$Limit is $Limit, so only the first $Limit of $($fixes.Count) fixes will be made." -ForegroundColor Yellow
+    $fixes = @($fixes | Select-Object -First $Limit)
+}
 
 if ($AskToConfirm -and -not $WhatIfPreference -and -not $Force) {
     $fixes | Select-Object -First 10 | ForEach-Object { Write-Host "  $($_.App): $($_.Title)`n      $($_.ArrPath)  ->  $($_.NewArrPath)" }

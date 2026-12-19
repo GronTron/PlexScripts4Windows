@@ -38,6 +38,7 @@ The script runs with no input. Settings are in the `CONFIGURATION` block at the 
 | `$OutputDir` | `Reports` next to the script | Where the report CSVs go |
 | `$PlexUrl` / `$PlexToken` | `http://localhost:32400` / empty | Used to find your libraries and rescan afterwards. Empty token = read from the registry on the Plex server. |
 | `$AskToConfirm` | `$false` | `$true` = ask you to type YES before removing anything |
+| `$Limit` | `0` | `-First 20` works too. Only remove the first N items, to try a real run on a few first. `0` = no limit |
 
 Every setting can also be passed on the command line, e.g. `-Action Quarantine -QuarantinePath 'D:\SubQuarantine'`.
 
