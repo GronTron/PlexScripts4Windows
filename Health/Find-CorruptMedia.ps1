@@ -146,9 +146,12 @@ $skipDirRx = '(?i)[\\/](?:@eaDir|#recycle|#snapshot|\$RECYCLE\.BIN|System Volume
 
 # ffprobe messages that don't affect playback (e.g. an MP4 chapter list pointing at a missing track).
 # MP3 "Header missing" is common in old AVI rips and only means a tiny blip at most.
-$harmlessRx = '(?i)Referenced QT chapter track not found|\[mp3(float)? @ [0-9a-fx]+\] Header missing'
+$harmlessRx = '(?i)Referenced QT chapter track not found|\[mp[23](float)? @ [0-9a-fx]+\] Header missing'
 # ffmpeg messages from its output stage during decode checks, not from the file.
-$harmlessDecodeRx = '(?i)^\s*\[null @|non monotonically increasing dts'
+$harmlessDecodeRx = '(?i)^\s*\[null @|non monotonically increasing dts|low_delay flag set incorrectly|Cannot determine format of input .* after EOF|first frame is no keyframe|Last message repeated'
+# Decoding the end starts a few seconds before the end, usually mid-scene, so the first frames there can lack
+# the frames they refer to. These messages are expected at the end and only count at the start.
+$seekArtifactRx = '(?i)mmco: unref short failure|Could not find ref with POC|co located POCs unavailable|missing picture in access unit|number of reference frames .* exceeds max'
 
 function Invoke-Tool([string]$Exe, [string]$Arguments) {
     # Runs ffprobe/ffmpeg, returns exit code + output, and stops it after $TimeoutSeconds.
@@ -251,7 +254,9 @@ function Test-MediaFile([IO.FileInfo]$f) {
             else {
                 # Only problems reading the file count: messages from ffmpeg's throwaway output ("[null @ ...]",
                 # e.g. timestamp warnings when decoding just a few seconds) say nothing about the file.
-                $decErr = @(($res.Err -split "`r?`n") | Where-Object { $_.Trim() -and $_ -notmatch $harmlessDecodeRx })
+                $atEnd  = $pair[0] -eq 'end'
+                $decErr = @(($res.Err -split "`r?`n") | Where-Object {
+                    $_.Trim() -and $_ -notmatch $harmlessDecodeRx -and $_ -notmatch $harmlessRx -and -not ($atEnd -and $_ -match $seekArtifactRx) })
                 if ($res.ExitCode -ne 0 -or $decErr.Count -gt 0) {
                     $msg = if ($decErr.Count -gt 0) { $decErr -join "`n" } else { $res.Err }
                     $problems.Add(@{ Severity = 'Error'; Problem = 'Decode errors'; Details = "at the $($pair[0]): " + (Get-FirstLine $msg) })

@@ -25,7 +25,16 @@ findings were checked against the Plex library: the 208 unreadable, 94 damaged a
 in Plex, and of 286 empty files, 198 were leftovers next to a good copy and 88 were titles with no other copy. Two
 kinds of false alarm were fixed after that run: "Too small" now allows for resolution (86 low-bitrate 240p cartoons
 were flagged), and MP3 "Header missing" messages from old AVI rips are ignored (64 rows). Empty files next to a real
-copy are now reported separately as "Empty leftover" warnings. A complete `Decode` run hasn't been tested yet.
+copy are now reported separately as "Empty leftover" warnings.
+
+A complete `Decode` run of all 33,012 files took about 11 hours over two sittings: the server rebooted partway
+through, and the restarted run skipped the 6,337 files already decoded and finished the rest in 7 hours 26 minutes.
+It reported 2,594 decode-error rows in 1,098 files, but most were noise. The Quick check's harmless-message filter
+wasn't applied to decode output (1,507 MP4 chapter and 148 MP3 header rows), a few decoder messages are harmless
+(e.g. `low_delay flag set incorrectly`), and some are expected when decoding starts a few seconds before the end
+(`Could not find ref with POC`, `mmco: unref short failure`). All three are now filtered. Replaying both reports
+through the new filter leaves 557 rows in 311 files: zeroed data, broken H.264 and files that end early. Of those,
+210 files weren't caught by the Quick check. This filtered version hasn't been re-run on the server yet.
 
 **If you see many all-zero or damaged files:** that's the pattern of downloads moved before they finished
 (torrent clients reserve the whole file first and fill it in). Have your download client keep unfinished
