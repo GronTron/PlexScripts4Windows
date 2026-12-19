@@ -15,6 +15,7 @@
   Settings are in the CONFIGURATION block below (each can also be passed on the command line):
       $GoodCodecs / $BadStereo   which audio formats count as good / incompatible
       $IncludeMono               also delete mono AAC/MP3 movies (off by default)
+      $Library                   only check these Plex libraries (empty = all); leave out a 4K library Radarr doesn't manage
       $PlexUrl / $PlexToken      same as Plex-FindNoSurround.ps1
       $AskToConfirm              $true = ask you to type DELETE before deleting
 #>
@@ -35,6 +36,11 @@ param(
 
     # $true = also count mono AAC/MP3 movies.
     [switch]$IncludeMono  = $false,
+
+    # Only check these Plex libraries (names as shown in Plex), e.g. @('Movies', 'TV Shows'). Empty = all.
+    # Leave out a separate library that Radarr doesn't manage (e.g. a 4K library): nothing would download
+    # a replacement for a file deleted there.
+    [string[]]$Library    = @(),
 
     # Where the list (Plex_ToDelete.csv) and the log (Plex_Deleted_Log.csv) are written.
     [string]$OutputDir    = (Join-Path $PSScriptRoot 'Reports'),
@@ -88,6 +94,7 @@ $targets = New-Object System.Collections.Generic.List[object]
 
 foreach ($sec in (Get-Kids (Get-Plex "/library/sections").Directory)) {
     if (-not $typeIds.ContainsKey($sec.type)) { continue }
+    if ($Library.Count -gt 0 -and -not ($Library -contains $sec.title)) { Write-Host "Skipping library: $($sec.title)"; continue }
     $isMovie = $sec.type -eq "movie"
     $start = 0
     do {

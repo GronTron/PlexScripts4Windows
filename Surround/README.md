@@ -19,12 +19,15 @@
   syntax error (a stray comma in the settings block), which is fixed.
 - `Plex-DeleteIncompatible.ps1`: the fixed version was then run in preview mode. 1,803 of its 1,816 movies were also
   on the original's list; the rest of the difference is the original run's `-IncludeMono` and movies replaced
-  since. `-Delete` hasn't been run with the public version.
+  since. A real `-Delete -First 20` then moved exactly 20 files (86 GB) to the Recycle Bin and logged them. 3 of
+  them were the only copies in a separate 4K library that Radarr doesn't manage, so nothing would replace them. The
+  `$Library` setting was added so a library like that can be left out. That setting hasn't been run yet.
 - `Radarr-SearchNoSurround.ps1`: the fixed version was run in preview mode. It found 5,366 movies in Radarr. That run
   also showed movies as "not found" when only their 4K copy was in a folder Radarr doesn't manage, or when the folder
   name was spelled differently. Matching now also uses the folder name, and a movie is only "not found" when none of
   its copies match. Checked against the run's data, 8 of the 28 "not found" movies now match. The other 20 aren't in
-  Radarr, or Radarr has a different year. `-Search` hasn't been run with the public version.
+  Radarr, or Radarr has a different year. A real `-Search -First 20` (with the improved matching) then found 5,370
+  movies and asked Radarr to search for exactly the first 20.
 
 Find media whose audio won't play as surround on your sound system, then replace or remove it.
 The defaults suit a Klipsch Flexus Core 300 soundbar, but the list of formats is a setting, so they work
@@ -54,6 +57,7 @@ Windows user that runs Plex, and the Plex token is found in the registry. Settin
 | `$Csv` | `Reports\Plex_NoSurround.csv` | Search | The report from Find |
 | `$Search` | `$false` | Search | `$true` = start the Radarr searches |
 | `$BadStereo` / `$IncludeMono` | `aac, mp3` / `$false` | Delete | Which stereo (and optionally mono) formats count as incompatible |
+| `$Library` | empty (all) | Delete | Only check these Plex libraries. Leave out a 4K library Radarr doesn't manage, or nothing will replace what's deleted there |
 | `$Delete` | `$false` | Delete | `$true` = move the files to the Recycle Bin |
 | `$AskToConfirm` | `$false` | Delete | `$true` = ask you to type DELETE first |
 | `$Limit` | `0` | Search, Delete | `-First 20` works too. Only search for / delete the first N movies, to try a real run on a few first. `0` = no limit |

@@ -25,8 +25,8 @@ Sonarr). Each folder's README has the details.
 | `Health/Find-CorruptMedia.ps1` | ✅ Public version, full Quick and full Decode runs; every fix since confirmed by a re-run |
 | `Sync/Sync-ArrPathsWithPlex.ps1` | ✅ Fully tested: report mode, `-Fix -WhatIf` (two safety fixes after previews), then a real `-Fix` (13 paths) |
 | `Surround/Plex-FindNoSurround.ps1` | ✅ Public version; 99% same verdicts as the original |
-| `Surround/Plex-DeleteIncompatible.ps1` | ✅ Public version, preview mode, after a syntax fix; 99% same list as the original |
-| `Surround/Radarr-SearchNoSurround.ps1` | ✅ Public version, preview mode, after a syntax fix; matching improved after the run |
+| `Surround/Plex-DeleteIncompatible.ps1` | ✅ Public version: preview, then a real `-Delete -First 20`; `$Library` added after it, not yet run |
+| `Surround/Radarr-SearchNoSurround.ps1` | ✅ Fully tested: preview, then a real `-Search -First 20` |
 | `Duplicates/Find-MediaDuplicates.ps1` | ✅ Fully tested: public version, including `$SeparateFolders` and the audio comparison |
 | `Subtitles/Remove-NonEnglishSubtitles.ps1` | ✅ Fully tested: report mode after a fix, then real Recycle Bin runs (`-First 20`, then the other 68) |
 | `Remove-EmptyFolders.ps1` | ✅ Fully tested: `-WhatIf` listed 25 folders, all confirmed leftovers; the real run removed exactly those 25 with no errors |
