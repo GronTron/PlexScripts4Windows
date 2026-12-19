@@ -43,6 +43,10 @@ now allows HEVC, AV1 and VP9 about half the data of H.264. 34 efficient x265 enc
 70 MB per episode) had been flagged. Replaying that run through these changes leaves 535 rows in 353 files, and
 only 2 "Too small" files, both leftover `.sample.mkv` clips.
 
+A final `Decode` run with those changes (1,003 files rechecked in 36 minutes) gave exactly the predicted 535 rows
+in 353 files. "Too small" fell to 3: the two sample clips and one very small H.264 episode of normal length. It
+also correctly reported a new empty file that had been moved in while still downloading.
+
 **If you see many all-zero or damaged files:** that's the pattern of downloads moved before they finished
 (torrent clients reserve the whole file first and fill it in). Have your download client keep unfinished
 downloads in a separate folder from the one FileBot, Radarr or Sonarr import from.
