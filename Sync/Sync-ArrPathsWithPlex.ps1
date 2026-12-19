@@ -327,6 +327,9 @@ function Compare-Library {
     Write-Host "Reading $AppName..."
     $arrItems  = @(Invoke-Arr $BaseUrl $ApiKey $ListEndpoint)
     if ($arrItems.Count -eq 1 -and $arrItems[0] -is [array]) { $arrItems = @($arrItems[0]) }   # PS 5.1 safety net
+    # Which item each path belongs to, so a fix never points two items at the same folder
+    $pathOwner = @{}
+    foreach ($o in $arrItems) { if ($o.path) { $pathOwner[(Get-PathKey (Get-ArrCanonical $o.path))] = $o } }
     Write-Host ("{0}: {1} items." -f $AppName, $arrItems.Count)
     $rootKeys  = @(Invoke-Arr $BaseUrl $ApiKey 'rootfolder' | ForEach-Object { Get-PathKey (Get-ArrCanonical $_.path) })
 
@@ -402,6 +405,11 @@ function Compare-Library {
         elseif ($arrHasFiles) {
             $status = 'Mismatch-Review'
             $note = "$AppName still finds files at its own path - two copies? Not changed automatically"
+        }
+        elseif ($pathOwner.ContainsKey($folderKeys[0]) -and $pathOwner[$folderKeys[0]].id -ne $a.id) {
+            $o = $pathOwner[$folderKeys[0]]
+            $status = 'Mismatch-Review'
+            $note = "That folder is already the path of '$($o.title) ($($o.year))' in $AppName - Plex may have matched it to the wrong item. Not changed automatically"
         }
         elseif ($yearGap -gt 1) {
             $status = 'Mismatch-Review'

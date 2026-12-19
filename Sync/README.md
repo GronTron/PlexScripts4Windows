@@ -15,7 +15,10 @@ wrote a report in exactly the original's format, with counts in line with the or
 earlier (6,343 Radarr and 377 Sonarr folders matching, 22 fixable). A `-Fix -WhatIf` preview then listed 26 path
 changes. Six of them would have pointed Radarr at movies in separate 4K library folders that Radarr doesn't manage.
 Those are now marked `Mismatch-Review` and only changed with `-AddRootFolders`. The preview also showed the report
-wasn't written under `-WhatIf`; it is now. The real `-Fix` hasn't been run yet.
+wasn't written under `-WhatIf`; it is now. A second preview listed exactly the 20 expected changes, but one would
+have pointed "The Runner (2026)" at a folder that already belongs to a different movie in Radarr ("Runner (2026)"),
+because Plex matched that folder to the wrong film. A change to a folder another item already uses is now marked
+`Mismatch-Review`. The real `-Fix` hasn't been run yet.
 
 | File | What it does |
 |---|---|
@@ -58,7 +61,7 @@ Each item in the report gets a status:
 |---|---|
 | `OK` | Plex and Radarr/Sonarr agree |
 | `Mismatch` | Different folder and Radarr/Sonarr have no files at theirs. Fixed by `-Fix`. |
-| `Mismatch-Review` | Different folder, but Radarr/Sonarr also have files at theirs (two copies?), the years differ, or Plex's folder is outside Radarr/Sonarr's root folders (e.g. a separate 4K library). Not changed (the last case is changed with `-AddRootFolders`). |
+| `Mismatch-Review` | Different folder, but Radarr/Sonarr also have files at theirs (two copies?), the years differ, or Plex's folder is outside Radarr/Sonarr's root folders (e.g. a separate 4K library), or that folder already belongs to another item. Not changed (the last case is changed with `-AddRootFolders`). |
 | `MultipleFolders` | Plex has the movie in more than one folder |
 | `NoOwnFolder` | The file sits directly in the library root. Not changed. |
 | `NotInArr` / `NotInPlex` | Only one side has it |
