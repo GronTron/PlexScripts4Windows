@@ -23,7 +23,7 @@ Sonarr). Each folder's README has the details.
 | `Library/Find-UnmatchedItems.ps1` | ✅ Public version, fixed over three runs and confirmed on a fourth |
 | `Transcoding/Get-TranscodeRisk.ps1` | ✅ Public version, fast and full runs |
 | `Health/Find-CorruptMedia.ps1` | ✅ Public version, full Quick and full Decode runs; every fix since confirmed by a re-run |
-| `Sync/Sync-ArrPathsWithPlex.ps1` | ✅ Public version, report mode (not `-Fix`) |
+| `Sync/Sync-ArrPathsWithPlex.ps1` | ✅ Public version, report mode and `-Fix -WhatIf` (fixed after the preview); real `-Fix` not yet run |
 | `Surround/Plex-FindNoSurround.ps1` | ✅ Public version; 99% same verdicts as the original |
 | `Surround/Plex-DeleteIncompatible.ps1` | ✅ Public version, preview mode, after a syntax fix; 99% same list as the original |
 | `Surround/Radarr-SearchNoSurround.ps1` | ✅ Public version, preview mode, after a syntax fix; matching improved after the run |

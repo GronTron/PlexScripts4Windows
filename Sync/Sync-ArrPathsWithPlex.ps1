@@ -149,7 +149,7 @@ if (-not (($RadarrUrl -and $RadarrApiKey) -or ($SonarrUrl -and $SonarrApiKey))) 
     throw "No Radarr or Sonarr API key found. Set `$RadarrApiKey and/or `$SonarrApiKey at the top of $PSCommandPath."
 }
 # Windows PowerShell 5.1 serialises arrays oddly in ConvertTo-Json without this.
-if ($PSVersionTable.PSVersion.Major -lt 6) { Remove-TypeData System.Array -ErrorAction SilentlyContinue }
+if ($PSVersionTable.PSVersion.Major -lt 6) { Remove-TypeData System.Array -ErrorAction SilentlyContinue -WhatIf:$false -Confirm:$false }
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
 
 $cmdlet = $PSCmdlet
@@ -411,7 +411,15 @@ function Compare-Library {
             $status = 'Mismatch'
             $newPath = Get-ArrNative $folders[0]
             $parentKey = Get-PathKey (Get-Parent $folders[0])
-            if ($rootKeys -notcontains $parentKey) { $note = "Root folder '$(Get-Parent $newPath)' is not in $AppName" }
+            if ($rootKeys -notcontains $parentKey) {
+                # A folder outside the app's root folders is often a separate library (e.g. 4K) it doesn't manage,
+                # so it's only changed when you ask for that root folder to be added too.
+                $note = "Root folder '$(Get-Parent $newPath)' is not in $AppName"
+                if (-not $AddRootFolders) {
+                    $status = 'Mismatch-Review'
+                    $note += ". Not changed: run with -AddRootFolders to change it and add that root folder, or if it's a separate library (e.g. 4K) that $AppName doesn't manage, leave it"
+                }
+            }
         }
         $script:rows.Add([pscustomobject]@{ App = $AppName; Status = $status; Title = "$($a.title) ($($a.year))"
             PlexFolder = $plexFolders; ArrPath = $a.path; NewArrPath = $newPath; Note = $note; ArrId = $a.id })
@@ -440,7 +448,7 @@ if ($SonarrUrl -and $SonarrApiKey) {
 # ============================================================================================
 [void][IO.Directory]::CreateDirectory($OutputDir)
 $reportPath = Join-Path $OutputDir "PathCheck_$stamp.csv"
-$rows | Sort-Object App, Status, Title | Export-Csv -LiteralPath $reportPath -NoTypeInformation -Encoding UTF8
+$rows | Sort-Object App, Status, Title | Export-Csv -LiteralPath $reportPath -NoTypeInformation -Encoding UTF8 -WhatIf:$false -Confirm:$false   # the report is written with -WhatIf too
 
 Write-Host ''
 Write-Host '================ Path check ================' -ForegroundColor Cyan

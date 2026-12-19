@@ -12,7 +12,10 @@
 **Tested on:** the original, private version was tested against a real Plex Media Server on Windows 10 22H2. The
 public version was then run there in report mode: it read Plex, Radarr (6,475 movies) and Sonarr (450 shows), and
 wrote a report in exactly the original's format, with counts in line with the original's report three weeks
-earlier (6,343 Radarr and 377 Sonarr folders matching, 22 fixable). `-Fix` hasn't been run with the public version.
+earlier (6,343 Radarr and 377 Sonarr folders matching, 22 fixable). A `-Fix -WhatIf` preview then listed 26 path
+changes. Six of them would have pointed Radarr at movies in separate 4K library folders that Radarr doesn't manage.
+Those are now marked `Mismatch-Review` and only changed with `-AddRootFolders`. The preview also showed the report
+wasn't written under `-WhatIf`; it is now. The real `-Fix` hasn't been run yet.
 
 | File | What it does |
 |---|---|
@@ -55,7 +58,7 @@ Each item in the report gets a status:
 |---|---|
 | `OK` | Plex and Radarr/Sonarr agree |
 | `Mismatch` | Different folder and Radarr/Sonarr have no files at theirs. Fixed by `-Fix`. |
-| `Mismatch-Review` | Different folder, but Radarr/Sonarr also have files at theirs (two copies?). Not changed. |
+| `Mismatch-Review` | Different folder, but Radarr/Sonarr also have files at theirs (two copies?), the years differ, or Plex's folder is outside Radarr/Sonarr's root folders (e.g. a separate 4K library). Not changed (the last case is changed with `-AddRootFolders`). |
 | `MultipleFolders` | Plex has the movie in more than one folder |
 | `NoOwnFolder` | The file sits directly in the library root. Not changed. |
 | `NotInArr` / `NotInPlex` | Only one side has it |
