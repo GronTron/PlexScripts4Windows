@@ -14,9 +14,11 @@
 - `Find-MediaDuplicates.ps1`: the public version was run there on eight library folders (about 33,000 files),
   including separate 4K libraries. It found 2,583 duplicate groups; 361 of them paired a 4K-library copy with its
   regular-library copy. The original's safeguard marked 357 of those regular copies Review, but 19 were marked
-  Delete. The `$SeparateFolders` setting was added after that run so separate libraries are never compared; it
-  hasn't been run yet. The other groups were genuine duplicates (mostly the same episode in two qualities side by
-  side).
+  Delete. The `$SeparateFolders` setting was added after that run so separate libraries are never compared. A
+  second run with the 4K folders in `$SeparateFolders` had no groups mixing the two libraries (2,242 groups, as
+  predicted). The other groups were genuine duplicates, mostly the same episode in two qualities side by side. In
+  18 groups one copy couldn't be read; all 18 were also reported "Unreadable" by `Find-CorruptMedia.ps1`, and the
+  Review reason now says the copy may be damaged rather than suggesting installing ffprobe.
 - `Remove-MediaDuplicates.ps1` hasn't been run with the public version.
 
 Find duplicate movies and TV episodes in your library, keep the best copy, and remove the rest.

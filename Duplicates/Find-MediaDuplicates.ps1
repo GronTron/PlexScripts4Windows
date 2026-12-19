@@ -815,7 +815,8 @@ foreach ($g in $qualityGroups) {
         else { $reason = "Same quality as kept copy - kept by tiebreaker ($TieBreaker)" }
 
         if ($best.Resolution -eq 0 -or $c.Resolution -eq 0) {
-            $review.Add('Resolution unknown for one copy (install ffprobe or check by hand)')
+            if ($script:ffprobe) { $review.Add('Resolution unknown for one copy: ffprobe could not read it, so it may be damaged (check it with Find-CorruptMedia.ps1)') }
+            else { $review.Add('Resolution unknown for one copy (install ffprobe or check by hand)') }
         }
         if ($script:ffprobe -and -not $best.ProbeOk) {
             $review.Add('ffprobe could not read the kept copy - it may be damaged')

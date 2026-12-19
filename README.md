@@ -26,7 +26,7 @@ Sonarr). Each folder's README has the details.
 | `Sync/Sync-ArrPathsWithPlex.ps1` | ✅ Public version, report mode (not `-Fix`) |
 | `Surround/Plex-FindNoSurround.ps1` | ✅ Public version; 99% same verdicts as the original |
 | `Surround/Radarr-SearchNoSurround.ps1`, `Plex-DeleteIncompatible.ps1` | Syntax error found on first run and fixed; fixed versions not yet run |
-| `Duplicates/Find-MediaDuplicates.ps1` | ✅ Public version; the new `$SeparateFolders` setting not yet run |
+| `Duplicates/Find-MediaDuplicates.ps1` | ✅ Public version, including `$SeparateFolders` |
 | `Subtitles/Remove-NonEnglishSubtitles.ps1` | ✅ Public version, report mode, after a fix |
 | `Duplicates/Remove-MediaDuplicates.ps1`, `Remove-EmptyFolders.ps1` | Original, private versions only |
 
