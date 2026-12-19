@@ -9,20 +9,20 @@
 > particular purpose. The author accepts no responsibility or liability for data loss, damage or any other
 > problem that results from using them.
 
-**Tested on:** the original, private versions of these scripts were tested against a real Plex Media Server
-running on Windows 10 22H2. The versions here were then cleaned up and remade for public use (personal paths,
-API keys and tokens removed; settings moved into a configuration block; prompts made optional) and have not
-been re-tested in this form.
-
 Scripts that take finished downloads, rename them with [FileBot](https://www.filebot.net/), and move them
 into the folders Radarr and Sonarr already use for each movie and series, so Plex picks them up with clean names.
 
-**Tested on:** the original, private version of `Filebot-Arr.ps1` was used on a real Plex Media Server on Windows 10
-22H2. The public version (settings block, both passes when no `-Mode` is given, unfinished-download report) was then
-run there with `-Test` on 31 queued downloads: both passes completed without errors, and no unfinished-download
-warnings appeared because the downloads still in progress had no finished video and were skipped as before.
-That run also showed four TV downloads containing only `readme\readme.mkv`, with a resolution that didn't match the
-release name; the suspicious-file warnings were added after it and haven't been run on the server yet.
+**Tested on:** a real Plex Media Server on Windows 10 22H2.
+
+- `Filebot-Arr.ps1`: the original, private version was used on that server. The public version (settings block,
+  both passes when no `-Mode` is given, unfinished-download report) was run there with `-Test` on 31 queued
+  downloads: both passes completed without errors, and no unfinished-download warnings appeared because the
+  downloads still in progress had no finished video and were skipped as before. That run also showed four TV
+  downloads containing only `readme\readme.mkv`, with a resolution that didn't match the release name. The
+  suspicious-file warnings were added after it and have since been tested on the same server.
+- `Filebot-Movies.bat` and `Filebot-TV.bat` are unchanged from the versions used on that server.
+- `Filebot-CleanDownloads.bat`: the original was used on that server; the public version (same commands, with the
+  paths moved into settings) hasn't been run there yet.
 
 ## Files
 

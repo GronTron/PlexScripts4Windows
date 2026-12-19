@@ -11,12 +11,19 @@ PowerShell and batch scripts for managing a Plex library on Windows alongside Ra
 > particular purpose. The author accepts no responsibility or liability for data loss, damage or any other
 > problem that results from using them.
 
-**Tested on:** the original, private versions of these scripts were tested against a real Plex Media Server
-running on Windows 10 22H2. The versions here were then cleaned up and remade for public use (personal paths,
-API keys and tokens removed; settings moved into a configuration block; prompts made optional) and have not
-been re-tested in this form. Of the newer scripts, `Library/Get-LibraryStats.ps1` has been run against the same
-Windows 10 22H2 server and fixed after that test (see the [Library README](Library/README.md)). The others in
-`Health/`, `Transcoding/` and `Library/` haven't been tested against a real Plex server yet.
+**Tested on:** a real Plex Media Server on Windows 10 22H2 (four libraries, about 33,000 files, with Radarr and
+Sonarr). Each folder's README has the details.
+
+| Script | Tested |
+|---|---|
+| `FileBot/Filebot-Arr.ps1` | ✅ Public version, with `-Test` (including the unfinished-download and suspicious-file warnings) |
+| `FileBot/Filebot-Movies.bat`, `Filebot-TV.bat` | ✅ Unchanged from the versions used on the server |
+| `FileBot/Filebot-CleanDownloads.bat` | Original only; the public version hasn't been run |
+| `Library/Get-LibraryStats.ps1` | ✅ Public version, fixed after the first run and confirmed |
+| `Library/Find-UnmatchedItems.ps1` | ✅ Public version, fixed over three runs and confirmed on a fourth |
+| `Transcoding/Get-TranscodeRisk.ps1` | ✅ Public version, fast and full runs |
+| `Health/Find-CorruptMedia.ps1` | ✅ Public version, full Quick and full Decode runs; the latest Decode noise filter hasn't been re-run |
+| `Duplicates/`, `Subtitles/`, `Surround/`, `Sync/`, `Remove-EmptyFolders.ps1` | Original, private versions only. The public versions were remade (personal paths, keys and tokens removed; settings moved into a configuration block; prompts made optional) and haven't been re-tested |
 
 ## Folders and scripts
 
