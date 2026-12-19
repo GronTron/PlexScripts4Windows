@@ -21,13 +21,14 @@ into the folders Radarr and Sonarr already use for each movie and series, so Ple
   downloads containing only `readme\readme.mkv`, with a resolution that didn't match the release name. The
   suspicious-file warnings were added after it and have since been tested on the same server.
 - `Filebot-Movies.bat` and `Filebot-TV.bat` are unchanged from the versions used on that server.
-- `Filebot-CleanDownloads.bat`: the original was used on that server; the public version (same commands, with the
-  paths moved into settings) hasn't been run there yet.
+- `Filebot-CleanDownloads.bat`: the original was used on that server. The public version was run there as a dry run
+  (`--action test`) with downloads still in progress: it would have deleted nothing, kept every in-progress download,
+  and wrote its log to `Logs`. A real (deleting) run of the public version hasn't been done yet.
 - Logging: a real (not `-Test`) Movies run started from `Filebot-Movies.bat` wrote a complete log to `Logs`,
   including FileBot's own output and both end-of-run lists. In that run the warnings fired as intended: a 0-byte
   `.mkv` was reported as possibly unfinished, and a 1.4 MB, 640x360 promo clip picked as the "movie" because the real
   file hadn't started downloading was reported as suspicious (too small; named 1080p). Both were still moved, as
-  designed. `Filebot-CleanDownloads.bat`'s log hasn't been run yet.
+  designed.
 
 ## Files
 
@@ -157,6 +158,12 @@ setups differ (some clients write straight to the final name, some keep files op
 only reports. If you see these warnings often, have your download client keep unfinished downloads in a separate
 folder and move them into the download folder only when complete, and check moved files with
 [`Find-CorruptMedia.ps1`](../Health/).
+
+**If downloads reach this PC through a sync tool** (Syncthing, Resilio, a shared folder from a seedbox): the sync
+copies files while the torrent client is still filling them in, so a half-downloaded file arrives full-size but
+partly or wholly zeros. Have the torrent client on the downloading machine keep unfinished downloads in a folder
+that isn't synced, and move only completed downloads into the synced folder. Syncthing's own temporary files
+(`~syncthing~*.tmp`) are counted as partial files by the check above.
 
 ### Suspicious files (possibly fake releases)
 
