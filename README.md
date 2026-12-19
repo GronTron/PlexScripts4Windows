@@ -25,10 +25,12 @@ Sonarr). Each folder's README has the details.
 | `Health/Find-CorruptMedia.ps1` | ✅ Public version, full Quick and full Decode runs; every fix since confirmed by a re-run |
 | `Sync/Sync-ArrPathsWithPlex.ps1` | ✅ Public version, report mode (not `-Fix`) |
 | `Surround/Plex-FindNoSurround.ps1` | ✅ Public version; 99% same verdicts as the original |
-| `Surround/Radarr-SearchNoSurround.ps1`, `Plex-DeleteIncompatible.ps1` | Syntax error found on first run and fixed; fixed versions not yet run |
+| `Surround/Plex-DeleteIncompatible.ps1` | ✅ Public version, preview mode, after a syntax fix; 99% same list as the original |
+| `Surround/Radarr-SearchNoSurround.ps1` | Syntax error found on first run and fixed; fixed version not yet checked |
 | `Duplicates/Find-MediaDuplicates.ps1` | ✅ Public version, including `$SeparateFolders` |
 | `Subtitles/Remove-NonEnglishSubtitles.ps1` | ✅ Public version, report mode, after a fix |
-| `Duplicates/Remove-MediaDuplicates.ps1`, `Remove-EmptyFolders.ps1` | Original, private versions only |
+| `Remove-EmptyFolders.ps1` | ✅ Public version, `-WhatIf`; all 25 folders it listed were confirmed empty leftovers |
+| `Duplicates/Remove-MediaDuplicates.ps1` | Original, private version only |
 
 ## Folders and scripts
 
@@ -42,7 +44,7 @@ Sonarr). Each folder's README has the details.
 | [`Health/`](Health/) | Finds video files that are empty, truncated or can't be read. |
 | [`Transcoding/`](Transcoding/) | Lists files likely to make Plex transcode on your players, and why. |
 | [`Library/`](Library/) | An HTML stats page of your libraries, and a report of unmatched or wrongly matched items. |
-| `Remove-EmptyFolders.ps1` | Removes folders under your library roots that contain no video files. Set your library folders in `$Path` at the top (or pass `-Path`), and run with `-WhatIf` to preview. |
+| `Remove-EmptyFolders.ps1` | Removes folders under your library roots that contain no video files. Set your library folders in `$Path` at the top (or pass `-Path`), and run with `-WhatIf` to preview. To keep the preview, add `*>&1 \| Tee-Object preview.txt` (PowerShell 5.1 shows the "What if" lines on screen only; the folder list is saved). |
 | `legacy/` | Older one-liners kept for reference. |
 
 Each folder has its own README with setup and usage.

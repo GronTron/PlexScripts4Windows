@@ -16,7 +16,11 @@
   to a clearer progress line (this library vs. the total) and to counting two-episode files once (142 were listed
   twice).
 - `Radarr-SearchNoSurround.ps1` and `Plex-DeleteIncompatible.ps1`: the first run of the public versions stopped on a
-  syntax error (a stray comma in the settings block), which is fixed. The fixed versions haven't been run yet.
+  syntax error (a stray comma in the settings block), which is fixed.
+- `Plex-DeleteIncompatible.ps1`: the fixed version was then run in preview mode. 1,803 of its 1,816 movies were also
+  on the original's list; the rest of the difference is the original run's `-IncludeMono` and movies replaced
+  since. `-Delete` hasn't been run with the public version.
+- `Radarr-SearchNoSurround.ps1`: the fixed version hasn't been checked yet (it only prints to the screen).
 
 Find media whose audio won't play as surround on your sound system, then replace or remove it.
 The defaults suit a Klipsch Flexus Core 300 soundbar, but the list of formats is a setting, so they work
