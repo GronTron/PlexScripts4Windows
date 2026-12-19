@@ -29,7 +29,10 @@
 - A real run of `Remove-MediaDuplicates.ps1 -First 20` worked: it sent exactly 20 files to the Recycle Bin and
   logged each one. But that log showed `Find-MediaDuplicates.ps1` ignored audio. In 8 of the 20 it deleted a
   Dolby/DTS copy and kept an AAC one, and the author's soundbar can't play AAC. It now compares audio (see
-  `$CompareAudio` and `$AvoidAudioCodecs`). The new version hasn't been run yet.
+  `$CompareAudio` and `$AvoidAudioCodecs`). The new version was then run: all 8 of those copies (and 2 more with
+  better audio than their file names said) are now marked Keep. Audio was read for every file ffprobe could open,
+  and in every Delete row the kept copy has audio at least as good, or a higher resolution. When the better-audio
+  copy isn't the one Radarr/Sonarr tracks and sits in another folder, the row is marked Review instead of Delete.
 
 Find duplicate movies and TV episodes in your library, keep the best copy, and remove the rest.
 It's two steps: **find** writes a report you can review and edit, then **remove** acts only on that report.
