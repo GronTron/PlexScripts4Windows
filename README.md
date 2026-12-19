@@ -29,7 +29,7 @@ Sonarr). Each folder's README has the details.
 | `Surround/Radarr-SearchNoSurround.ps1` | ✅ Public version, preview mode, after a syntax fix; matching improved after the run |
 | `Duplicates/Find-MediaDuplicates.ps1` | ✅ Fully tested: public version, including `$SeparateFolders` and the audio comparison |
 | `Subtitles/Remove-NonEnglishSubtitles.ps1` | ✅ Public version, report mode, after a fix |
-| `Remove-EmptyFolders.ps1` | ✅ Public version, `-WhatIf`; all 25 folders it listed were confirmed empty leftovers |
+| `Remove-EmptyFolders.ps1` | ✅ Fully tested: `-WhatIf` listed 25 folders, all confirmed leftovers; the real run removed exactly those 25 with no errors |
 | `Duplicates/Remove-MediaDuplicates.ps1` | ✅ Fully tested: `-WhatIf`, then real runs in batches with `-First` (410 files, about 488 GB, removed) |
 
 ## Folders and scripts
