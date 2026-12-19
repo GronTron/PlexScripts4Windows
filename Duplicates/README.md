@@ -26,6 +26,10 @@
 - That check also found a wrong label in `Find-MediaDuplicates.ps1`. 377 rows said "kept by tiebreaker (Larger)" but
   kept the smaller copy, because the copy Radarr/Sonarr tracks wins first (as described below). Those rows now
   say why.
+- A real run of `Remove-MediaDuplicates.ps1 -First 20` worked: it sent exactly 20 files to the Recycle Bin and
+  logged each one. But that log showed `Find-MediaDuplicates.ps1` ignored audio. In 8 of the 20 it deleted a
+  Dolby/DTS copy and kept an AAC one, and the author's soundbar can't play AAC. It now compares audio (see
+  `$CompareAudio` and `$AvoidAudioCodecs`). The new version hasn't been run yet.
 
 Find duplicate movies and TV episodes in your library, keep the best copy, and remove the rest.
 It's two steps: **find** writes a report you can review and edit, then **remove** acts only on that report.
@@ -51,6 +55,8 @@ and anything left empty is found automatically:
 | `$PathMap` | empty | Only if Radarr/Sonarr run in Docker, e.g. `@{ '/movies' = 'D:\Media\Movies' }` |
 | `$FFprobePath` | empty | Path to `ffprobe.exe` if it isn't on PATH |
 | `$MinSizeMB` / `$TieBreaker` | `50` / `Larger` | Skip small files; which copy wins a tie (Larger, Smaller, Newer) |
+| `$CompareAudio` | `AfterSource` | When audio counts: `AfterSource`, `BeforeSource` or `Off`. Needs ffprobe |
+| `$AvoidAudioCodecs` | empty | Audio formats your sound system can't play, e.g. `@('aac', 'opus')`. A copy with only these loses |
 | `$Action` | `RecycleBin` | How Remove deletes: `RecycleBin`, `Quarantine` or `Permanent` |
 | `$QuarantinePath` | empty | Folder for `$Action = 'Quarantine'` |
 | `$IncludeSidecars` / `$RemoveEmptyFolders` | `$false` | Also remove matching subtitles/NFO/artwork; remove folders left without video |
@@ -69,7 +75,10 @@ real resolution, codec, HDR and runtime.
 ```
 
 The best copy is chosen by resolution, then source (Remux > BluRay > WEB-DL > WEBRip > HDTV > DVD), then HDR,
-then PROPER/REPACK, then which file Radarr/Sonarr track, then `$TieBreaker`. If two copies' runtimes differ a
+then PROPER/REPACK, then audio (with ffprobe; see `$CompareAudio`), then which file Radarr/Sonarr track, then
+`$TieBreaker`. Better audio means more channels first (5.1/7.1 beats stereo), then the format: lossless (TrueHD,
+DTS-HD MA, FLAC, PCM) beats DTS and Dolby Digital Plus, which beat Dolby Digital, which beats AAC, Opus and MP3.
+`$CompareAudio = 'BeforeSource'` checks audio right after resolution instead. If two copies' runtimes differ a
 lot, the row is marked **Review** instead of Delete.
 
 The `Reports` folder gets `MediaDuplicates_<time>.csv`, a colour-coded `.html` copy, and `Unparsed_<time>.csv`

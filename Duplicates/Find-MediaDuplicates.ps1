@@ -123,6 +123,20 @@ param(
     [ValidateSet('Larger', 'Smaller', 'Newer')]
     [string]$TieBreaker    = 'Larger',
 
+    # How much the audio counts when picking the copy to keep (needs ffprobe):
+    #   AfterSource  = compare audio when resolution, source (BluRay, WEB-DL...) and HDR are equal
+    #   BeforeSource = compare audio right after resolution, before the source
+    #   Off          = ignore audio
+    # Better audio = more channels (5.1/7.1 beats stereo), then the format: lossless (TrueHD, DTS-HD MA,
+    # FLAC, PCM) beats DTS and Dolby Digital Plus, which beat Dolby Digital, which beats AAC, Opus, MP3.
+    [ValidateSet('AfterSource', 'BeforeSource', 'Off')]
+    [string]$CompareAudio  = 'AfterSource',
+
+    # Audio formats your sound system can't play, as ffprobe names them, e.g. @('aac', 'opus', 'vorbis')
+    # for a soundbar that only takes Dolby/DTS. A copy whose audio is only in these formats loses to one
+    # that isn't. Empty = none.
+    [string[]]$AvoidAudioCodecs = @(),
+
     # ===============================================================================
 
     [switch]$NoProbe,
@@ -433,6 +447,48 @@ function Get-ProbeInfo([string]$file) {
     catch { return $null }
 }
 
+function Get-AudioInfo([string]$file) {
+    # Best audio track of a file as a score (higher = better) plus a short label such as "TrueHD 7.1".
+    if (-not $script:ffprobe) { return $null }
+    try {
+        $out = & $script:ffprobe -v error -select_streams a -show_entries 'stream=codec_name,profile,channels' -of json $file 2>$null
+        if ($LASTEXITCODE -ne 0 -or -not $out) { return $null }
+        $o = ($out -join "`n") | ConvertFrom-Json
+        $best = [pscustomobject]@{ Score = -1000; Label = 'no audio' }
+        foreach ($st in @($o.streams)) {
+            if (-not $st) { continue }
+            $c = ([string]$st.codec_name).ToLower(); $prof = [string]$st.profile
+            $ch = [int](ConvertTo-Number $st.channels)
+            $rank = 1; $name = $c.ToUpper()
+            switch -Regex ($c) {
+                '^truehd$|^mlp$'     { $rank = 4; $name = 'TrueHD' }
+                '^flac$'             { $rank = 4; $name = 'FLAC' }
+                '^alac$'             { $rank = 4; $name = 'ALAC' }
+                '^pcm'               { $rank = 4; $name = 'PCM' }
+                '^dts$|^dca$'        { if ($prof -match 'MA|HD') { $rank = 4; $name = 'DTS-HD MA' } else { $rank = 3; $name = 'DTS' } }
+                '^eac3$'             { $rank = 3; $name = 'DD+' }
+                '^ac3$'              { $rank = 2; $name = 'DD' }
+                '^aac$'              { $name = 'AAC' }
+                '^opus$'             { $name = 'Opus' }
+                '^vorbis$'           { $name = 'Vorbis' }
+            }
+            $bucket = 0; if ($ch -ge 6) { $bucket = 2 } elseif ($ch -ge 2) { $bucket = 1 }
+            $score = $bucket * 10 + $rank
+            if ($AvoidAudioCodecs -contains $c -or ($c -eq 'dca' -and $AvoidAudioCodecs -contains 'dts')) { $score -= 100 }
+            $chLabel = switch ($ch) { 1 { '1.0' } 2 { '2.0' } 6 { '5.1' } 7 { '6.1' } 8 { '7.1' } default { "${ch}ch" } }
+            if ($score -gt $best.Score) { $best = [pscustomobject]@{ Score = $score; Label = "$name $chLabel" } }
+        }
+        return $best
+    }
+    catch { return $null }
+}
+
+function Compare-Audio($a, $b) {
+    # Only when both copies' audio is known.
+    if ($CompareAudio -eq 'Off' -or $null -eq $a.AudioScore -or $null -eq $b.AudioScore) { return 0 }
+    return [Math]::Sign($a.AudioScore - $b.AudioScore)
+}
+
 function Get-SampledHash([string]$file, [long]$length) {
     # SHA-256 of 3 x 1 MB (start, middle, end) + file size. Fast on huge files and network shares.
     $chunk = 1MB
@@ -458,12 +514,14 @@ function Get-SampledHash([string]$file, [long]$length) {
 function Compare-Quality($a, $b) {
     # > 0 : $a is better, < 0 : $b is better, 0 : equal
     if ($a.Resolution -ne $b.Resolution) { return [Math]::Sign($a.Resolution - $b.Resolution) }
+    if ($CompareAudio -eq 'BeforeSource') { $au = Compare-Audio $a $b; if ($au -ne 0) { return $au } }
     # Only compare source when both are known (a renamed remux may have no source in its name),
     # except that a CAM/TS copy always loses.
     $useSource = ($a.SourceRank -ne 0 -and $b.SourceRank -ne 0) -or $a.SourceRank -lt 0 -or $b.SourceRank -lt 0
     if ($useSource -and $a.SourceRank -ne $b.SourceRank) { return [Math]::Sign($a.SourceRank - $b.SourceRank) }
     if ($a.HDR -ne $b.HDR) { if ($a.HDR) { return 1 } else { return -1 } }
     if ($a.Proper -ne $b.Proper) { if ($a.Proper) { return 1 } else { return -1 } }
+    if ($CompareAudio -eq 'AfterSource') { return (Compare-Audio $a $b) }
     return 0
 }
 
@@ -486,6 +544,7 @@ function Get-QualityLabel($i) {
     if ($i.Codec)  { $parts += $i.Codec }
     if ($i.HDR)    { $parts += 'HDR' }
     if ($i.Proper) { $parts += 'PROPER' }
+    if ($i.AudioLabel) { $parts += $i.AudioLabel }
     return ($parts -join ' ')
 }
 
@@ -688,6 +747,8 @@ foreach ($root in $roots) {
             HDR         = $false
             Proper      = $false
             DurationSec = 0.0
+            AudioScore  = $null
+            AudioLabel  = ''
             ProbeOk     = $false
             Hash        = $null
             InIdenticalGroupAsCopy = $false
@@ -789,6 +850,10 @@ if ($script:ffprobe -and $qualityGroups.Count -gt 0) {
             if ($pi.Codec)   { $it.Codec = $pi.Codec }
             if ($pi.HDR)     { $it.HDR = $true }
             $it.DurationSec = $pi.DurationSec
+        }
+        if ($CompareAudio -ne 'Off') {
+            $ai = Get-AudioInfo $it.Path
+            if ($ai) { $it.AudioScore = $ai.Score; $it.AudioLabel = $ai.Label }
         }
     }
     Write-Progress -Activity 'Reading video details with ffprobe' -Completed

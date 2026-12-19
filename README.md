@@ -27,10 +27,10 @@ Sonarr). Each folder's README has the details.
 | `Surround/Plex-FindNoSurround.ps1` | ✅ Public version; 99% same verdicts as the original |
 | `Surround/Plex-DeleteIncompatible.ps1` | ✅ Public version, preview mode, after a syntax fix; 99% same list as the original |
 | `Surround/Radarr-SearchNoSurround.ps1` | ✅ Public version, preview mode, after a syntax fix; matching improved after the run |
-| `Duplicates/Find-MediaDuplicates.ps1` | ✅ Public version, including `$SeparateFolders` |
+| `Duplicates/Find-MediaDuplicates.ps1` | ✅ Public version, including `$SeparateFolders`. Audio comparison added after testing; not yet run |
 | `Subtitles/Remove-NonEnglishSubtitles.ps1` | ✅ Public version, report mode, after a fix |
 | `Remove-EmptyFolders.ps1` | ✅ Public version, `-WhatIf`; all 25 folders it listed were confirmed empty leftovers |
-| `Duplicates/Remove-MediaDuplicates.ps1` | ✅ Public version, `-WhatIf`; matched its report's Delete rows exactly |
+| `Duplicates/Remove-MediaDuplicates.ps1` | ✅ Public version, `-WhatIf` and a real run with `-First 20` |
 
 ## Folders and scripts
 
