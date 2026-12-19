@@ -110,6 +110,11 @@ param(
     # Full path to ffprobe.exe if it isn't on PATH. Empty = find it on PATH.
     [string]$FFprobePath   = '',
 
+    # Folders kept apart: a file under one of these is only compared with files under the same folder,
+    # e.g. a separate 4K library, so its copies aren't matched against your regular library.
+    # Example: @('D:\4K Movies', 'G:\4K'). Empty = compare everything.
+    [string[]]$SeparateFolders = @(),
+
     # Ignore video files smaller than this many MB (samples, trailers).
     [ValidateRange(0, 100000)]
     [int]$MinSizeMB        = 50,
@@ -690,6 +695,11 @@ foreach ($root in $roots) {
         if ($id) {
             $item.MediaType  = $id.MediaType
             $item.Key        = $id.Key
+            # Files under one of $SeparateFolders only match files under that same folder.
+            foreach ($sep in $SeparateFolders) {
+                $sepRoot = $sep.TrimEnd('\', '/') + '\'
+                if ($item.Key -and $item.Path.StartsWith($sepRoot, [StringComparison]::OrdinalIgnoreCase)) { $item.Key = "$($item.Key)|$sepRoot"; break }
+            }
             $item.Title      = $id.Title
             $item.Confidence = $id.Confidence
             $q  = Get-NameQuality $id.QualityText

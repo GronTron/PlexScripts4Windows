@@ -9,10 +9,14 @@
 > particular purpose. The author accepts no responsibility or liability for data loss, damage or any other
 > problem that results from using them.
 
-**Tested on:** the original, private versions of these scripts were tested against a real Plex Media Server
-running on Windows 10 22H2. The versions here were then cleaned up and remade for public use (personal paths,
-API keys and tokens removed; settings moved into a configuration block; prompts made optional) and have not
-been re-tested in this form.
+**Tested on:** the original, private versions were tested against a real Plex Media Server on Windows 10 22H2.
+
+- `Plex-FindNoSurround.ps1`: the public version was run there on four libraries (about 29,000 items). For the 5,323
+  movies also in the original's report, 99.2% got the same verdict; the rest had been replaced since. That run led
+  to a clearer progress line (this library vs. the total) and to counting two-episode files once (142 were listed
+  twice).
+- `Radarr-SearchNoSurround.ps1` and `Plex-DeleteIncompatible.ps1`: the first run of the public versions stopped on a
+  syntax error (a stray comma in the settings block), which is fixed. The fixed versions haven't been run yet.
 
 Find media whose audio won't play as surround on your sound system, then replace or remove it.
 The defaults suit a Klipsch Flexus Core 300 soundbar, but the list of formats is a setting, so they work

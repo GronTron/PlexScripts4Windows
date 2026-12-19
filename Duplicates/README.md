@@ -9,10 +9,15 @@
 > particular purpose. The author accepts no responsibility or liability for data loss, damage or any other
 > problem that results from using them.
 
-**Tested on:** the original, private versions of these scripts were tested against a real Plex Media Server
-running on Windows 10 22H2. The versions here were then cleaned up and remade for public use (personal paths,
-API keys and tokens removed; settings moved into a configuration block; prompts made optional) and have not
-been re-tested in this form.
+**Tested on:** the original, private versions were tested against a real Plex Media Server on Windows 10 22H2.
+
+- `Find-MediaDuplicates.ps1`: the public version was run there on eight library folders (about 33,000 files),
+  including separate 4K libraries. It found 2,583 duplicate groups; 361 of them paired a 4K-library copy with its
+  regular-library copy. The original's safeguard marked 357 of those regular copies Review, but 19 were marked
+  Delete. The `$SeparateFolders` setting was added after that run so separate libraries are never compared; it
+  hasn't been run yet. The other groups were genuine duplicates (mostly the same episode in two qualities side by
+  side).
+- `Remove-MediaDuplicates.ps1` hasn't been run with the public version.
 
 Find duplicate movies and TV episodes in your library, keep the best copy, and remove the rest.
 It's two steps: **find** writes a report you can review and edit, then **remove** acts only on that report.
@@ -30,6 +35,7 @@ and anything left empty is found automatically:
 | Setting | Default | What it is |
 |---|---|---|
 | `$Path` | empty | Library folders to scan. Empty = the folders of your Plex movie and TV libraries. |
+| `$SeparateFolders` | empty | Folders kept apart, e.g. separate 4K libraries `@('D:\4K Movies', 'G:\4K')`: a file under one is only compared with files under the same folder, so a 4K copy and its 1080p copy in another library aren't treated as duplicates |
 | `$OutputDir` / `$ReportDir` | `Reports` next to the scripts | Where reports are written and read |
 | `$PlexUrl` / `$PlexToken` | `http://localhost:32400` / empty | Empty token = read from the registry on the Plex server |
 | `$RadarrUrl` / `$SonarrUrl` | `localhost:7878` / `localhost:8989` | Used to see which file each app tracks, and to rescan afterwards |

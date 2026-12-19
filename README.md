@@ -23,7 +23,12 @@ Sonarr). Each folder's README has the details.
 | `Library/Find-UnmatchedItems.ps1` | ✅ Public version, fixed over three runs and confirmed on a fourth |
 | `Transcoding/Get-TranscodeRisk.ps1` | ✅ Public version, fast and full runs |
 | `Health/Find-CorruptMedia.ps1` | ✅ Public version, full Quick and full Decode runs; every fix since confirmed by a re-run |
-| `Duplicates/`, `Subtitles/`, `Surround/`, `Sync/`, `Remove-EmptyFolders.ps1` | Original, private versions only. The public versions were remade (personal paths, keys and tokens removed; settings moved into a configuration block; prompts made optional) and haven't been re-tested |
+| `Sync/Sync-ArrPathsWithPlex.ps1` | ✅ Public version, report mode (not `-Fix`) |
+| `Surround/Plex-FindNoSurround.ps1` | ✅ Public version; 99% same verdicts as the original |
+| `Surround/Radarr-SearchNoSurround.ps1`, `Plex-DeleteIncompatible.ps1` | Syntax error found on first run and fixed; fixed versions not yet run |
+| `Duplicates/Find-MediaDuplicates.ps1` | ✅ Public version; the new `$SeparateFolders` setting not yet run |
+| `Subtitles/Remove-NonEnglishSubtitles.ps1` | ✅ Public version, report mode, after a fix |
+| `Duplicates/Remove-MediaDuplicates.ps1`, `Remove-EmptyFolders.ps1` | Original, private versions only |
 
 ## Folders and scripts
 

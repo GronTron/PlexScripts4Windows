@@ -12,8 +12,10 @@
 **Tested on:** the original, private version was tested against a real Plex Media Server on Windows 10 22H2. The
 first run of the public version found a bug: its per-file Keep/Delete variable had the same name, ignoring case, as
 the new `$Action` setting, so every file showed "Report" and nothing was marked for deletion. Its language
-detection matched the original exactly on the 235 subtitle files both runs saw. The bug is fixed; the fixed
-version hasn't been re-run yet.
+detection matched the original exactly on the 235 subtitle files both runs saw. The fixed version was then run:
+of 11,795 subtitle files it marked 88 for deletion (Spanish, Romanian, Portuguese, French and others) and kept
+every file tagged with English plus another language. Removal (`$Action` other than `Report`) hasn't been run
+with the public version.
 
 | File | What it does |
 |---|---|

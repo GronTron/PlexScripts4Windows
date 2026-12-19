@@ -9,10 +9,10 @@
 > particular purpose. The author accepts no responsibility or liability for data loss, damage or any other
 > problem that results from using them.
 
-**Tested on:** the original, private versions of these scripts were tested against a real Plex Media Server
-running on Windows 10 22H2. The versions here were then cleaned up and remade for public use (personal paths,
-API keys and tokens removed; settings moved into a configuration block; prompts made optional) and have not
-been re-tested in this form.
+**Tested on:** the original, private version was tested against a real Plex Media Server on Windows 10 22H2. The
+public version was then run there in report mode: it read Plex, Radarr (6,475 movies) and Sonarr (450 shows), and
+wrote a report in exactly the original's format, with counts in line with the original's report three weeks
+earlier (6,343 Radarr and 377 Sonarr folders matching, 22 fixable). `-Fix` hasn't been run with the public version.
 
 | File | What it does |
 |---|---|
