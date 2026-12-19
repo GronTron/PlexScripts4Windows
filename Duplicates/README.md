@@ -33,6 +33,10 @@
   better audio than their file names said) are now marked Keep. Audio was read for every file ffprobe could open,
   and in every Delete row the kept copy has audio at least as good, or a higher resolution. When the better-audio
   copy isn't the one Radarr/Sonarr tracks and sits in another folder, the row is marked Review instead of Delete.
+- Real runs of `-First 10` and `-First 200` removed exactly the report's Delete rows (312 GB). They showed that
+  `BeforeSource` let small audio differences outrank better video: a BluRay with DD 5.1 was deleted for a WEB-DL
+  with DD+ 5.1. Before the source, `BeforeSource` now compares only surround vs stereo and formats in
+  `$AvoidAudioCodecs`.
 
 Find duplicate movies and TV episodes in your library, keep the best copy, and remove the rest.
 It's two steps: **find** writes a report you can review and edit, then **remove** acts only on that report.
@@ -81,7 +85,9 @@ The best copy is chosen by resolution, then source (Remux > BluRay > WEB-DL > WE
 then PROPER/REPACK, then audio (with ffprobe; see `$CompareAudio`), then which file Radarr/Sonarr track, then
 `$TieBreaker`. Better audio means more channels first (5.1/7.1 beats stereo), then the format: lossless (TrueHD,
 DTS-HD MA, FLAC, PCM) beats DTS and Dolby Digital Plus, which beat Dolby Digital, which beats AAC, Opus and MP3.
-`$CompareAudio = 'BeforeSource'` checks audio right after resolution instead. If two copies' runtimes differ a
+`$CompareAudio = 'BeforeSource'` also checks the big audio differences right after resolution: surround vs stereo,
+and a format in `$AvoidAudioCodecs` vs one that isn't. Smaller ones (DD vs DD+, DTS vs TrueHD) still come after HDR,
+so a BluRay or HDR copy isn't lost for a slightly different Dolby track. If two copies' runtimes differ a
 lot, the row is marked **Review** instead of Delete.
 
 The `Reports` folder gets `MediaDuplicates_<time>.csv`, a colour-coded `.html` copy, and `Unparsed_<time>.csv`

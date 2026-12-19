@@ -125,7 +125,8 @@ param(
 
     # How much the audio counts when picking the copy to keep (needs ffprobe):
     #   AfterSource  = compare audio when resolution, source (BluRay, WEB-DL...) and HDR are equal
-    #   BeforeSource = compare audio right after resolution, before the source
+    #   BeforeSource = also check the big audio differences (surround vs stereo, a format in $AvoidAudioCodecs)
+    #                  right after resolution, before the source; finer ones (DD vs DD+) still come after HDR
     #   Off          = ignore audio
     # Better audio = more channels (5.1/7.1 beats stereo), then the format: lossless (TrueHD, DTS-HD MA,
     # FLAC, PCM) beats DTS and Dolby Digital Plus, which beat Dolby Digital, which beats AAC, Opus, MP3.
@@ -483,9 +484,11 @@ function Get-AudioInfo([string]$file) {
     catch { return $null }
 }
 
-function Compare-Audio($a, $b) {
-    # Only when both copies' audio is known.
+function Compare-Audio($a, $b, [switch]$Coarse) {
+    # Only when both copies' audio is known. -Coarse compares only the big differences: a format your sound
+    # system can't play ($AvoidAudioCodecs), and surround vs stereo vs mono - not DD vs DD+ or DTS vs TrueHD.
     if ($CompareAudio -eq 'Off' -or $null -eq $a.AudioScore -or $null -eq $b.AudioScore) { return 0 }
+    if ($Coarse) { return [Math]::Sign([Math]::Floor($a.AudioScore / 10) - [Math]::Floor($b.AudioScore / 10)) }
     return [Math]::Sign($a.AudioScore - $b.AudioScore)
 }
 
@@ -514,14 +517,14 @@ function Get-SampledHash([string]$file, [long]$length) {
 function Compare-Quality($a, $b) {
     # > 0 : $a is better, < 0 : $b is better, 0 : equal
     if ($a.Resolution -ne $b.Resolution) { return [Math]::Sign($a.Resolution - $b.Resolution) }
-    if ($CompareAudio -eq 'BeforeSource') { $au = Compare-Audio $a $b; if ($au -ne 0) { return $au } }
+    if ($CompareAudio -eq 'BeforeSource') { $au = Compare-Audio $a $b -Coarse; if ($au -ne 0) { return $au } }
     # Only compare source when both are known (a renamed remux may have no source in its name),
     # except that a CAM/TS copy always loses.
     $useSource = ($a.SourceRank -ne 0 -and $b.SourceRank -ne 0) -or $a.SourceRank -lt 0 -or $b.SourceRank -lt 0
     if ($useSource -and $a.SourceRank -ne $b.SourceRank) { return [Math]::Sign($a.SourceRank - $b.SourceRank) }
     if ($a.HDR -ne $b.HDR) { if ($a.HDR) { return 1 } else { return -1 } }
     if ($a.Proper -ne $b.Proper) { if ($a.Proper) { return 1 } else { return -1 } }
-    if ($CompareAudio -eq 'AfterSource') { return (Compare-Audio $a $b) }
+    if ($CompareAudio -ne 'Off') { return (Compare-Audio $a $b) }
     return 0
 }
 
