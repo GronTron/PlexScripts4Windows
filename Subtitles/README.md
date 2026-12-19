@@ -14,8 +14,10 @@ first run of the public version found a bug: its per-file Keep/Delete variable h
 the new `$Action` setting, so every file showed "Report" and nothing was marked for deletion. Its language
 detection matched the original exactly on the 235 subtitle files both runs saw. The fixed version was then run:
 of 11,795 subtitle files it marked 88 for deletion (Spanish, Romanian, Portuguese, French and others) and kept
-every file tagged with English plus another language. Removal (`$Action` other than `Report`) hasn't been run
-with the public version.
+every file tagged with English plus another language. Removal was then run for real with
+`-Action RecycleBin -First 20`: it sent exactly the first 20 of the 88 to the Recycle Bin, logged each one, and
+started a Plex scan. All 20 were marked Delete in the report: French, Spanish, Romanian, the Swedish/Danish/
+Finnish/Norwegian `.idx` with its `.sub` image file, and the non-English files in one movie's `Subs` folder.
 
 | File | What it does |
 |---|---|
