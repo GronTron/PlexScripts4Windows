@@ -20,7 +20,11 @@
 - `Plex-DeleteIncompatible.ps1`: the fixed version was then run in preview mode. 1,803 of its 1,816 movies were also
   on the original's list; the rest of the difference is the original run's `-IncludeMono` and movies replaced
   since. `-Delete` hasn't been run with the public version.
-- `Radarr-SearchNoSurround.ps1`: the fixed version hasn't been checked yet (it only prints to the screen).
+- `Radarr-SearchNoSurround.ps1`: the fixed version was run in preview mode. It found 5,366 movies in Radarr. That run
+  also showed movies as "not found" when only their 4K copy was in a folder Radarr doesn't manage, or when the folder
+  name was spelled differently. Matching now also uses the folder name, and a movie is only "not found" when none of
+  its copies match. Checked against the run's data, 8 of the 28 "not found" movies now match. The other 20 aren't in
+  Radarr, or Radarr has a different year. `-Search` hasn't been run with the public version.
 
 Find media whose audio won't play as surround on your sound system, then replace or remove it.
 The defaults suit a Klipsch Flexus Core 300 soundbar, but the list of formats is a setting, so they work

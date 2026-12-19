@@ -812,6 +812,7 @@ foreach ($g in $qualityGroups) {
         $notes  = New-Object System.Collections.Generic.List[string]
 
         if ((Compare-Quality $best $c) -gt 0) { $reason = "Lower quality than kept copy ($(Get-QualityLabel $best))" }
+        elseif ($best.ArrTracked -and -not $c.ArrTracked) { $reason = 'Same quality as kept copy - kept the copy Radarr/Sonarr tracks (checked before the tiebreaker)' }
         else { $reason = "Same quality as kept copy - kept by tiebreaker ($TieBreaker)" }
 
         if ($best.Resolution -eq 0 -or $c.Resolution -eq 0) {

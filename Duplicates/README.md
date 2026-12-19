@@ -19,7 +19,13 @@
   predicted). The other groups were genuine duplicates, mostly the same episode in two qualities side by side. In
   18 groups one copy couldn't be read; all 18 were also reported "Unreadable" by `Find-CorruptMedia.ps1`, and the
   Review reason now says the copy may be damaged rather than suggesting installing ffprobe.
-- `Remove-MediaDuplicates.ps1` hasn't been run with the public version.
+- `Remove-MediaDuplicates.ps1`: the public version was run with `-WhatIf`. It picked the newest report and listed
+  exactly that report's Delete rows: 2,295 files, about 1.5 TB. Checks on the report found no group with a Delete
+  but no Keep, no group mixing 4K and HD folders, and no hard-linked file marked Delete. It hasn't deleted anything
+  for real yet.
+- That check also found a wrong label in `Find-MediaDuplicates.ps1`. 377 rows said "kept by tiebreaker (Larger)" but
+  kept the smaller copy, because the copy Radarr/Sonarr tracks wins first (as described below). Those rows now
+  say why.
 
 Find duplicate movies and TV episodes in your library, keep the best copy, and remove the rest.
 It's two steps: **find** writes a report you can review and edit, then **remove** acts only on that report.

@@ -54,15 +54,23 @@ Write-Host "Loading movies from Radarr..." -ForegroundColor Cyan
 $response = Invoke-RestMethod -UseBasicParsing -Uri "$Radarr/api/v3/movie" -Headers $headers
 $movies = @($response)
 
-$byTitle = @{}; $byFile = @{}; $byFolder = @{}
+$byTitle = @{}; $byFile = @{}; $byFolder = @{}; $byFolderName = @{}; $sharedFolderName = @{}
 foreach ($m in $movies) {
     $byTitle["$(Norm $m.title)|$($m.year)"] = $m
     if ($m.originalTitle) { $byTitle["$(Norm $m.originalTitle)|$($m.year)"] = $m }
-    if ($m.path) { $byFolder[$m.path.TrimEnd('\').ToLower()] = $m }
+    if ($m.path) {
+        $byFolder[$m.path.TrimEnd('\').ToLower()] = $m
+        # Folder name alone, so a copy in another library (e.g. a 4K folder Radarr doesn't manage) still matches
+        $fname = Norm (Split-Path $m.path.TrimEnd('\') -Leaf)
+        if ($fname) {
+            if ($byFolderName.ContainsKey($fname) -and $byFolderName[$fname].id -ne $m.id) { $sharedFolderName[$fname] = $true }
+            else { $byFolderName[$fname] = $m }
+        }
+    }
     if ($m.hasFile -and $m.movieFile.path) { $byFile[$m.movieFile.path.ToLower()] = $m }
 }
 
-$matched = @{}; $notFound = @()
+$matched = @{}; $matchedTitles = @{}; $notFound = @()
 foreach ($row in (Import-Csv $Csv)) {
     if ($row.Title -match " S\d+E\d+ ") { continue }          # TV episode - that's Sonarr, not Radarr
     $m = $null
@@ -72,16 +80,23 @@ foreach ($row in (Import-Csv $Csv)) {
         $folder = (Split-Path $file -Parent).TrimEnd('\')
         if ($byFolder.ContainsKey($folder)) { $m = $byFolder[$folder] }
     }
+    if (-not $m -and $file) {
+        $fname = Norm (Split-Path (Split-Path $file -Parent) -Leaf)
+        if ($fname -and $byFolderName.ContainsKey($fname) -and -not $sharedFolderName.ContainsKey($fname)) { $m = $byFolderName[$fname] }
+    }
     if (-not $m -and $row.Title -match '^(.*) \((\d{4})\)$') {
         $key = "$(Norm $Matches[1])|$($Matches[2])"
         if ($byTitle.ContainsKey($key)) { $m = $byTitle[$key] }
     }
     if ($m) {
+        $matchedTitles[$row.Title] = $true
         if (-not $matched.ContainsKey($m.id)) {
             $matched[$m.id] = [pscustomobject]@{ Id = $m.id; Movie = "$($m.title) ($($m.year))"; Monitored = $m.monitored; Problem = $row.Problem }
         }
     } else { $notFound += $row.Title }
 }
+# A movie with one copy matched (e.g. the 1080p) isn't "not found" because another copy (e.g. the 4K) wasn't
+$notFound = @($notFound | Where-Object { -not $matchedTitles.ContainsKey($_) } | Sort-Object -Unique)
 
 $list = @($matched.Values | Sort-Object Movie)
 Write-Host ""
@@ -92,7 +107,7 @@ $unmon = @($list | Where-Object { -not $_.Monitored })
 if ($unmon.Count) { Write-Host "$($unmon.Count) of these are UNMONITORED in Radarr - Radarr may skip them. Turn monitoring on for them first." -ForegroundColor Yellow }
 if ($notFound.Count) {
     Write-Host "$($notFound.Count) movies weren't found in Radarr (not added there, or the name differs):" -ForegroundColor Yellow
-    $notFound | Sort-Object -Unique | ForEach-Object { Write-Host "  $_" }
+    $notFound | ForEach-Object { Write-Host "  $_" }
 }
 
 if (-not $Search) {
