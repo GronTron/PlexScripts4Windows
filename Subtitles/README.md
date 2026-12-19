@@ -9,10 +9,11 @@
 > particular purpose. The author accepts no responsibility or liability for data loss, damage or any other
 > problem that results from using them.
 
-**Tested on:** the original, private versions of these scripts were tested against a real Plex Media Server
-running on Windows 10 22H2. The versions here were then cleaned up and remade for public use (personal paths,
-API keys and tokens removed; settings moved into a configuration block; prompts made optional) and have not
-been re-tested in this form.
+**Tested on:** the original, private version was tested against a real Plex Media Server on Windows 10 22H2. The
+first run of the public version found a bug: its per-file Keep/Delete variable had the same name, ignoring case, as
+the new `$Action` setting, so every file showed "Report" and nothing was marked for deletion. Its language
+detection matched the original exactly on the 235 subtitle files both runs saw. The bug is fixed; the fixed
+version hasn't been re-run yet.
 
 | File | What it does |
 |---|---|

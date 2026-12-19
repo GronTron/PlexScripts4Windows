@@ -456,11 +456,12 @@ foreach ($root in $roots) {
             if ($langs.Count -gt 0) { $method = '.idx header' }
         }
 
-        $action = 'Keep'; $reason = ''; $langLabel = ($langs -join ', ')
+        # Not "$action": PowerShell ignores case, so that would be the $Action setting.
+        $subAction = 'Keep'; $reason = ''; $langLabel = ($langs -join ', ')
         if ($langs.Count -gt 0) {
             $kept = @($langs | Where-Object { $keep.Contains($_) })
             if ($kept.Count -gt 0) { $reason = 'Language kept' }
-            else { $action = 'Delete'; $reason = 'Not a kept language' }
+            else { $subAction = 'Delete'; $reason = 'Not a kept language' }
         }
         elseif ($DetectUntagged -and ($textSubExt -contains $ext)) {
             $c = Get-ContentLanguage $f.FullName
@@ -471,7 +472,7 @@ foreach ($root in $roots) {
                 }
                 'NotEnglish' {
                     $langLabel = 'Not English (detected)'
-                    if ($englishOnly) { $action = 'Delete'; $reason = $c.Detail }
+                    if ($englishOnly) { $subAction = 'Delete'; $reason = $c.Detail }
                     else { $reason = "$($c.Detail) - kept because -KeepLanguages has more than English" }
                 }
                 default {
@@ -485,13 +486,13 @@ foreach ($root in $roots) {
             if (-not $DetectUntagged -and ($textSubExt -contains $ext)) { $reason += ' (use -DetectUntagged to check the text)' }
         }
 
-        Add-Row $f $action $langLabel $method $reason
+        Add-Row $f $subAction $langLabel $method $reason
         if ($ext -eq '.idx') {
             $sub = [IO.Path]::ChangeExtension($f.FullName, '.sub')
             if (Test-Path -LiteralPath $sub -PathType Leaf) {
                 $sf = Get-Item -LiteralPath $sub -Force
                 [void]$seen.Add($sf.FullName)
-                Add-Row $sf $action $langLabel $method 'Image data for the .idx above'
+                Add-Row $sf $subAction $langLabel $method 'Image data for the .idx above'
             }
         }
     }
