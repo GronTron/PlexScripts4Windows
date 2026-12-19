@@ -59,6 +59,10 @@ Every setting can also be passed on the command line, e.g. `-Library "Movies"` o
 
 If PowerShell blocks the scripts, run them as `powershell -ExecutionPolicy Bypass -File .\<script>.ps1`.
 
+While `Plex-FindNoSurround.ps1` runs, the progress line shows the library being scanned ("16812 of 22900 in this
+library"), how many need replacing in that library, and the total so far across all libraries. The summary at the
+end gives the count per library. Most TV is stereo, so expect a large share of TV episodes on the list.
+
 Radarr only grabs a new copy if your quality profile rates it higher than the file you have, so add
 Custom Formats that score surround audio (DD, DD+, TrueHD, DTS) higher.
 

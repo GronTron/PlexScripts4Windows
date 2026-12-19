@@ -84,11 +84,14 @@ $typeIds  = @{ movie = 1; show = 4 }   # movies, TV episodes
 $results  = New-Object System.Collections.Generic.List[object]
 $scanned  = 0
 $altFound = 0
+# A file holding two episodes (S01E01-E02) is listed under both: check it once.
+$seenFiles = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
 
 foreach ($sec in (Get-Kids (Get-Plex "/library/sections").Directory)) {
     if (-not $typeIds.ContainsKey($sec.type)) { continue }
     if ($Library -and $sec.title -ne $Library) { continue }
     Write-Host "Scanning $($sec.title)..." -ForegroundColor Cyan
+    $libFound = 0
 
     $start = 0
     do {
@@ -97,14 +100,17 @@ foreach ($sec in (Get-Kids (Get-Plex "/library/sections").Directory)) {
         $items = Get-Kids $mc.Video
 
         $total = [int]$mc.totalSize
+        $done = $start
         foreach ($v in $items) {
             $scanned++
-            $done = $start + [array]::IndexOf($items, $v) + 1
-            if ($total -gt 0) {
-                Write-Progress -Activity "Scanning $($sec.title)" -Status "$done of $total - found $($results.Count) to replace so far" `
+            $done++
+            if ($total -gt 0 -and ($done % 25 -eq 1 -or $done -eq $total)) {
+                Write-Progress -Activity "Scanning $($sec.title)" -Status "$done of $total in this library - $libFound to replace here, $($results.Count) in all" `
                     -PercentComplete ([Math]::Min(100, [int](100 * $done / $total)))
             }
             foreach ($m in (Get-Kids $v.Media)) {
+                $firstFile = [string](Get-Kids $m.Part | Select-Object -First 1).file
+                if ($firstFile -and -not $seenFiles.Add($firstFile)) { continue }
                 $ch = 0; [void][int]::TryParse([string]$m.audioChannels, [ref]$ch)
                 $codec = ([string]$m.audioCodec).ToLower()
                 if ($ch -ge $MinChannels -and $GoodCodecs -contains $codec) { continue }   # main track is fine
@@ -144,6 +150,7 @@ foreach ($sec in (Get-Kids (Get-Plex "/library/sections").Directory)) {
                     Resolution  = $m.videoResolution
                     File        = @($m.Part)[0].file
                 })
+                $libFound++
             }
         }
         $start += $items.Count
@@ -155,6 +162,7 @@ $results | Sort-Object Library, Title | Export-Csv -Path $Out -NoTypeInformation
 
 Write-Host ""
 Write-Host "Scanned $scanned items. $($results.Count) need replacing." -ForegroundColor Green
+$results | Group-Object Library | ForEach-Object { Write-Host ("  {0,-6} in {1}" -f $_.Count, $_.Name) }
 if ($altFound) { Write-Host "($altFound more have a good surround track that just isn't the default - left off the list.)" }
 $results | Group-Object Problem | Sort-Object Count -Descending | ForEach-Object { Write-Host ("  {0,-5} {1}" -f $_.Count, $_.Name) }
 Write-Host "Saved to $Out"
