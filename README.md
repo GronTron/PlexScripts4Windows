@@ -16,7 +16,7 @@ Sonarr). Each folder's README has the details.
 
 | Script | Tested |
 |---|---|
-| `FileBot/Filebot-Arr.ps1` | ✅ Public version, with `-Test` (including the unfinished-download and suspicious-file warnings); the new log file hasn't been run yet |
+| `FileBot/Filebot-Arr.ps1` | ✅ Public version, with `-Test` and in a real run, including the unfinished-download and suspicious-file warnings and the log file |
 | `FileBot/Filebot-Movies.bat`, `Filebot-TV.bat` | ✅ Unchanged from the versions used on the server |
 | `FileBot/Filebot-CleanDownloads.bat` | Original only; the public version (with its log file) hasn't been run |
 | `Library/Get-LibraryStats.ps1` | ✅ Public version, fixed after the first run and confirmed |

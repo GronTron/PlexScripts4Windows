@@ -23,8 +23,11 @@ into the folders Radarr and Sonarr already use for each movie and series, so Ple
 - `Filebot-Movies.bat` and `Filebot-TV.bat` are unchanged from the versions used on that server.
 - `Filebot-CleanDownloads.bat`: the original was used on that server; the public version (same commands, with the
   paths moved into settings) hasn't been run there yet.
-- Logging (`$LogFolder` in `Filebot-Arr.ps1`, `LOGFOLDER` in `Filebot-CleanDownloads.bat`) was added after these
-  tests and hasn't been run on the server yet.
+- Logging: a real (not `-Test`) Movies run started from `Filebot-Movies.bat` wrote a complete log to `Logs`,
+  including FileBot's own output and both end-of-run lists. In that run the warnings fired as intended: a 0-byte
+  `.mkv` was reported as possibly unfinished, and a 1.4 MB, 640x360 promo clip picked as the "movie" because the real
+  file hadn't started downloading was reported as suspicious (too small; named 1080p). Both were still moved, as
+  designed. `Filebot-CleanDownloads.bat`'s log hasn't been run yet.
 
 ## Files
 
