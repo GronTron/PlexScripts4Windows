@@ -28,7 +28,7 @@ Sonarr). Each folder's README has the details.
 | `Surround/Plex-DeleteIncompatible.ps1` | ✅ Public version, preview mode, after a syntax fix; 99% same list as the original |
 | `Surround/Radarr-SearchNoSurround.ps1` | ✅ Public version, preview mode, after a syntax fix; matching improved after the run |
 | `Duplicates/Find-MediaDuplicates.ps1` | ✅ Fully tested: public version, including `$SeparateFolders` and the audio comparison |
-| `Subtitles/Remove-NonEnglishSubtitles.ps1` | ✅ Public version: report mode after a fix, then a real `-Action RecycleBin -First 20` run |
+| `Subtitles/Remove-NonEnglishSubtitles.ps1` | ✅ Fully tested: report mode after a fix, then real Recycle Bin runs (`-First 20`, then the other 68) |
 | `Remove-EmptyFolders.ps1` | ✅ Fully tested: `-WhatIf` listed 25 folders, all confirmed leftovers; the real run removed exactly those 25 with no errors |
 | `Duplicates/Remove-MediaDuplicates.ps1` | ✅ Fully tested: `-WhatIf`, then real runs in batches with `-First` (410 files, about 488 GB, removed) |
 

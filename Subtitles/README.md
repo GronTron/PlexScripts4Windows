@@ -18,6 +18,8 @@ every file tagged with English plus another language. Removal was then run for r
 `-Action RecycleBin -First 20`: it sent exactly the first 20 of the 88 to the Recycle Bin, logged each one, and
 started a Plex scan. All 20 were marked Delete in the report: French, Spanish, Romanian, the Swedish/Danish/
 Finnish/Norwegian `.idx` with its `.sub` image file, and the non-English files in one movie's `Subs` folder.
+A full run then removed the other 68, so all 88 are gone and no other file was touched. None of the removed
+files was English, and the next scan found no more to delete.
 
 | File | What it does |
 |---|---|
