@@ -18,7 +18,10 @@ Those are now marked `Mismatch-Review` and only changed with `-AddRootFolders`. 
 wasn't written under `-WhatIf`; it is now. A second preview listed exactly the 20 expected changes, but one would
 have pointed "The Runner (2026)" at a folder that already belongs to a different movie in Radarr ("Runner (2026)"),
 because Plex matched that folder to the wrong film. A change to a folder another item already uses is now marked
-`Mismatch-Review`. The real `-Fix` hasn't been run yet.
+`Mismatch-Review`. That caught 6 more real conflicts, such as Fantasia (1940) in Radarr pointing at the
+Fantasia 2000 folder, and two different films both called Escape Room (2017). The real `-Fix` then updated exactly
+the 13 paths in the preview (9 Radarr, 4 Sonarr) with no errors. It wrote a change log with the old paths, so the
+changes can be undone, and asked Radarr/Sonarr to rescan those items.
 
 | File | What it does |
 |---|---|
