@@ -100,6 +100,17 @@ Set `FILEBOT`, `TV_DOWNLOADS` and `MOVIES_DOWNLOADS` at the top of the file. `LO
 the file) is where each run's output is saved as `Filebot-CleanDownloads_<date>_<time>.log`; it's also shown on screen
 when the run finishes. Leave it empty for no log.
 
+The cleaner deletes clutter (`.nfo`, `.txt`, samples, artwork and so on) in folders that have no video left, and
+empty folders. A download that's still in progress has no finished video yet, so its folder can look like
+leftovers. Do a dry run first, which lists what would be deleted and deletes nothing:
+
+```bat
+Filebot-CleanDownloads.bat --action test
+```
+
+Anything after the file name is passed on to FileBot. Run it for real only when nothing is still downloading into
+those folders, or when your download client keeps unfinished downloads in a separate folder.
+
 ### Logs
 
 Both scripts save each run to the `Logs` folder, so you can check what happened after the window is closed:
