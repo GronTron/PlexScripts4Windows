@@ -1,9 +1,10 @@
 # Removes empty folders under a library folder.
 # Superseded by ..\Remove-EmptyFolders.ps1, kept for reference.
 param(
-    # CONFIGURATION: the folder to clean up
-    [string]$Path = 'G:\Movies'
+    # CONFIGURATION: the folder to clean up, e.g. 'D:\Media\Movies'. Empty = the script stops.
+    [string]$Path = ''
 )
+if (-not $Path) { Write-Host "No folder set. Put the folder in `$Path at the top of this script, or run with -Path 'D:\Media\Movies'."; return }
 
 gci -LiteralPath $Path -Recurse | foreach {
    if( $_.psiscontainer -eq $true){

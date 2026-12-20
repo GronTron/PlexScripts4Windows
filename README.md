@@ -44,7 +44,7 @@ Sonarr). Each folder's README has the details.
 | [`Health/`](Health/) | Finds video files that are empty, truncated or can't be read. |
 | [`Transcoding/`](Transcoding/) | Lists files likely to make Plex transcode on your players, and why. |
 | [`Library/`](Library/) | An HTML stats page of your libraries, and a report of unmatched or wrongly matched items. |
-| `Remove-EmptyFolders.ps1` | Removes folders under your library roots that contain no video files. Set your library folders in `$Path` at the top (or pass `-Path`), and run with `-WhatIf` to preview. `-First 20` removes only the first 20. To keep the preview, add `*>&1 \| Tee-Object preview.txt` (PowerShell 5.1 shows the "What if" lines on screen only; the folder list is saved). |
+| `Remove-EmptyFolders.ps1` | Removes folders under your library roots that contain no video files. Set your library folders in `$Path` at the top (or pass `-Path`); it does nothing until you do. Run with `-WhatIf` to preview. `-First 20` removes only the first 20. To keep the preview, add `*>&1 \| Tee-Object preview.txt` (PowerShell 5.1 shows the "What if" lines on screen only; the folder list is saved). |
 | `legacy/` | Older one-liners kept for reference. |
 
 Each folder has its own README with setup and usage.
@@ -80,7 +80,7 @@ What a plain run does:
   Plex-DeleteIncompatible and Radarr-SearchNoSurround. The FileBot scripts don't have it: FileBot itself has no
   such option, so use `-Test` / `--action test` to preview instead.
 
-The FileBot and `Remove-EmptyFolders.ps1` defaults (`E:\Downloads\...`, `G:\TV`) are the author's setup.
+The FileBot defaults (`E:\Downloads\...`) are the author's setup. `Remove-EmptyFolders.ps1` has no default folder: it stops until you set `$Path`.
 Change them for yours.
 
 ## Keys and tokens
@@ -92,3 +92,7 @@ files where possible; otherwise paste them in locally or pass them as parameters
 
 Every script that removes or changes anything has a preview mode (`-WhatIf`, `-Test`, or running without
 `-Delete`/`-Search`/`-Fix`). Run the preview first.
+
+## License
+
+MIT - see [LICENSE](LICENSE). You can use, change and share these scripts freely; they come with no warranty.

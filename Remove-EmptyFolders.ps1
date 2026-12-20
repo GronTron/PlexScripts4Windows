@@ -12,8 +12,8 @@
 param(
     # ================= CONFIGURATION: change these for your server =================
 
-    # Library root folder(s) to clean up. Add more separated by commas.
-    [string[]]$Path = @('G:\TV'),
+    # Library root folder(s) to clean up, e.g. @('D:\Media\TV', 'E:\TV'). Empty = the script stops and asks you to set it.
+    [string[]]$Path = @(),
 
     # Only remove the first N folders, e.g. 20, to try it out on a few first. 0 = no limit.
     # Also works as -First 20 on the command line.
@@ -65,6 +65,12 @@ Function Remove-FoldersWithoutVideo([string]$path)
 }
 
 # Run the script
+# Stop if no folder has been set, so nothing is cleaned by accident
+If (-Not $Path -or @($Path | Where-Object { $_ }).Count -eq 0)
+{
+    Write-Host "No folder set. Put your library folder(s) in `$Path at the top of $PSCommandPath, or run with -Path 'D:\Media\TV' (try -WhatIf first)." -ForegroundColor Yellow
+    Return
+}
 If ($AskToConfirm -and -not $WhatIfPreference)
 {
     $answer = Read-Host "Permanently delete folders without video under $($Path -join ', ')? Type YES to continue"
