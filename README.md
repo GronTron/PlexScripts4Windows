@@ -11,6 +11,10 @@ PowerShell and batch scripts for managing a Plex library on Windows alongside Ra
 > particular purpose. The author accepts no responsibility or liability for data loss, damage or any other
 > problem that results from using them.
 
+![The library stats page made by Get-LibraryStats.ps1](docs/library-stats.png)
+
+*The library stats page from `Library/Get-LibraryStats.ps1`, run on the author's server.*
+
 **Tested on:** a real Plex Media Server on Windows 10 22H2 (four libraries, about 33,000 files, with Radarr and
 Sonarr). Each folder's README has the details.
 
@@ -31,6 +35,41 @@ Sonarr). Each folder's README has the details.
 | `Subtitles/Remove-NonEnglishSubtitles.ps1` | ✅ Fully tested: report mode after a fix, then real Recycle Bin runs (`-First 20`, then the other 68) |
 | `Remove-EmptyFolders.ps1` | ✅ Fully tested: `-WhatIf` listed 25 folders, all confirmed leftovers; the real run removed exactly those 25 with no errors |
 | `Duplicates/Remove-MediaDuplicates.ps1` | ✅ Fully tested: `-WhatIf`, then real runs in batches with `-First` (410 files, about 488 GB, removed) |
+
+## Quick start
+
+Run these in PowerShell on the Plex server, signed in as the Windows user that runs Plex. The scripts then find
+your Plex token, library folders and Radarr/Sonarr keys by themselves.
+
+1. **Download the scripts.** On this page, click **Code > Download ZIP** and extract it, for example to
+   `C:\PlexScripts`. Then unblock the files, so Windows doesn't treat them as unsafe downloads:
+   ```powershell
+   cd C:\PlexScripts
+   Get-ChildItem -Recurse | Unblock-File
+   ```
+2. **Allow scripts to run** (once, for your Windows user):
+   ```powershell
+   Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+   ```
+3. **Install FFmpeg (optional, recommended).** The corrupt-file finder needs it. The duplicate and transcode
+   scripts use it to read resolution and audio:
+   ```powershell
+   winget install Gyan.FFmpeg
+   ```
+4. **Start with a report that changes nothing.** This opens the page shown above:
+   ```powershell
+   .\Library\Get-LibraryStats.ps1
+   ```
+5. **Try a cleanup safely.** Find duplicates, preview what would be removed, then remove only a few:
+   ```powershell
+   .\Duplicates\Find-MediaDuplicates.ps1               # report only: open the HTML report it makes
+   .\Duplicates\Remove-MediaDuplicates.ps1 -WhatIf     # lists what would go to the Recycle Bin
+   .\Duplicates\Remove-MediaDuplicates.ps1 -First 20   # removes the first 20, then check them in Plex
+   ```
+
+Every script that changes things works the same way: preview first (`-WhatIf`, `-Test`, or report mode), then a
+small real run with `-First 20`, then the rest. Read the folder's README before running a script for the first
+time, and back up Radarr and Sonarr (**System > Backup**) before running the scripts that change them.
 
 ## Folders and scripts
 
