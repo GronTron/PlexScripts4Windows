@@ -21,7 +21,9 @@
   on the original's list; the rest of the difference is the original run's `-IncludeMono` and movies replaced
   since. A real `-Delete -First 20` then moved exactly 20 files (86 GB) to the Recycle Bin and logged them. 3 of
   them were the only copies in a separate 4K library that Radarr doesn't manage, so nothing would replace them. The
-  `$Library` setting was added so a library like that can be left out. That setting hasn't been run yet.
+  `$Library` setting was added so a library like that can be left out. A second `-Delete -First 20` with
+  `$Library = @('Movies', 'TV Shows')` skipped both 4K libraries, as intended, and moved the next 20 movies (all
+  stereo AAC, 34 GB) to the Recycle Bin.
 - `Radarr-SearchNoSurround.ps1`: the fixed version was run in preview mode. It found 5,366 movies in Radarr. That run
   also showed movies as "not found" when only their 4K copy was in a folder Radarr doesn't manage, or when the folder
   name was spelled differently. Matching now also uses the folder name, and a movie is only "not found" when none of

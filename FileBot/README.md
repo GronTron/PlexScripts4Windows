@@ -23,7 +23,10 @@ into the folders Radarr and Sonarr already use for each movie and series, so Ple
 - `Filebot-Movies.bat` and `Filebot-TV.bat` are unchanged from the versions used on that server.
 - `Filebot-CleanDownloads.bat`: the original was used on that server. The public version was run there as a dry run
   (`--action test`) with downloads still in progress: it would have deleted nothing, kept every in-progress download,
-  and wrote its log to `Logs`. A real (deleting) run of the public version hasn't been done yet.
+  and wrote its log to `Logs`. A second dry run listed leftover foreign subtitles, a `.txt` and empty folders.
+  A real (deleting) run then removed only that kind of thing: leftover subtitle files and the folders left empty
+  (old season folders whose video had already been moved). Every video file, and every half-synced `~syncthing~`
+  file, was kept, and the run wrote its log to `Logs`.
 - Logging: a real (not `-Test`) Movies run started from `Filebot-Movies.bat` wrote a complete log to `Logs`,
   including FileBot's own output and both end-of-run lists. In that run the warnings fired as intended: a 0-byte
   `.mkv` was reported as possibly unfinished, and a 1.4 MB, 640x360 promo clip picked as the "movie" because the real

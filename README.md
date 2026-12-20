@@ -18,14 +18,14 @@ Sonarr). Each folder's README has the details.
 |---|---|
 | `FileBot/Filebot-Arr.ps1` | ✅ Public version, with `-Test` and in a real run, including the unfinished-download and suspicious-file warnings and the log file |
 | `FileBot/Filebot-Movies.bat`, `Filebot-TV.bat` | ✅ Unchanged from the versions used on the server |
-| `FileBot/Filebot-CleanDownloads.bat` | ✅ Public version, dry run (`--action test`) with its log file; a real (deleting) run hasn't been done |
+| `FileBot/Filebot-CleanDownloads.bat` | ✅ Fully tested: dry runs, then a real (deleting) run, with log files |
 | `Library/Get-LibraryStats.ps1` | ✅ Public version, fixed after the first run and confirmed |
 | `Library/Find-UnmatchedItems.ps1` | ✅ Public version, fixed over three runs and confirmed on a fourth |
 | `Transcoding/Get-TranscodeRisk.ps1` | ✅ Public version, fast and full runs |
 | `Health/Find-CorruptMedia.ps1` | ✅ Public version, full Quick and full Decode runs; every fix since confirmed by a re-run |
 | `Sync/Sync-ArrPathsWithPlex.ps1` | ✅ Fully tested: report mode, `-Fix -WhatIf` (two safety fixes after previews), then a real `-Fix` (13 paths) |
 | `Surround/Plex-FindNoSurround.ps1` | ✅ Public version; 99% same verdicts as the original |
-| `Surround/Plex-DeleteIncompatible.ps1` | ✅ Public version: preview, then a real `-Delete -First 20`; `$Library` added after it, not yet run |
+| `Surround/Plex-DeleteIncompatible.ps1` | ✅ Fully tested: preview, then real `-Delete -First 20` runs, including `$Library` |
 | `Surround/Radarr-SearchNoSurround.ps1` | ✅ Fully tested: preview, then a real `-Search -First 20` |
 | `Duplicates/Find-MediaDuplicates.ps1` | ✅ Fully tested: public version, including `$SeparateFolders` and the audio comparison |
 | `Subtitles/Remove-NonEnglishSubtitles.ps1` | ✅ Fully tested: report mode after a fix, then real Recycle Bin runs (`-First 20`, then the other 68) |
