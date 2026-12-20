@@ -115,7 +115,14 @@ Filebot-CleanDownloads.bat --action test
 Anything after the file name is passed on to FileBot. Run it for real only when nothing is still downloading into
 those folders, or when your download client keeps unfinished downloads in a separate folder.
 
-### Logs
+### Folders ending in a backslash
+
+Radarr and Sonarr sometimes store a movie or show folder with a trailing `\` (for example after a path was changed
+by hand or by `Sync-ArrPathsWithPlex.ps1`). Windows reads `\"` at the end of an argument as an escaped quote, so
+FileBot used to get a broken command ("`-` is not a valid option"). `Filebot-Arr.ps1` now trims the trailing `\`
+before calling FileBot. This was found in a real run on the author's server: one movie in a batch failed this way.
+
+## Logs
 
 Both scripts save each run to the `Logs` folder, so you can check what happened after the window is closed:
 what was moved where, FileBot's own output, and the unfinished-download and suspicious-file lists. The log's path is

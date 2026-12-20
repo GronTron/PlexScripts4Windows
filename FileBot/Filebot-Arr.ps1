@@ -327,13 +327,17 @@ foreach ($job in $jobs.Values) {
     $id    = $t.($cfg.IdField)
     $query = if ($id) { "$id" } else { $t.title }
     Write-Host ''
-    Write-Host "=== $($t.title) -> $($t.path)"
+    # Radarr/Sonarr sometimes store a folder with a trailing \. Passed to FileBot, "...\" reads as an escaped
+    # quote and merges --output with the next argument, so trim it (but keep a bare drive root like D:\).
+    $outDir = ([string]$t.path).TrimEnd('\', '/')
+    if ($outDir -match '^[A-Za-z]:$') { $outDir += '\.' }
+    Write-Host "=== $($t.title) -> $outDir"
 
     $fbArgs = @('-rename', '-r') + $job.Inputs + @(
         '--db', $cfg.Db, '--q', $query, '-non-strict',
         '--action', $(if ($Test) { 'test' } else { 'move' }),
         '--conflict', 'auto',
-        '--output', $t.path,
+        '--output', $outDir,
         '--format', $cfg.Format)
     # Through PowerShell, so FileBot's output also goes into the log. Its error output shouldn't stop the script.
     $ErrorActionPreference = 'Continue'
