@@ -55,6 +55,10 @@ downloads in a separate folder from the one FileBot, Radarr or Sonarr import fro
 |---|---|
 | `Find-CorruptMedia.ps1` | Finds video files that are empty, truncated or can't be read. **Changes nothing**; writes a report. |
 
+![Example: corrupt media](../docs/examples/corrupt-media.png)
+
+*Example report with made-up data.*
+
 ## What it checks
 
 | Problem | Severity | Meaning |

@@ -29,6 +29,10 @@ changes can be undone, and asked Radarr/Sonarr to rescan those items.
 
 Files are never moved. Only the path Radarr/Sonarr look in changes.
 
+![Example: path check](../docs/examples/path-check.png)
+
+*Example report with made-up data.*
+
 ## Setup
 
 The script runs with no input. Settings are in the `CONFIGURATION` block at the top, and anything left

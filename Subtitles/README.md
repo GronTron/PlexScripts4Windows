@@ -28,6 +28,10 @@ files was English.
 Only separate subtitle files (`.srt`, `.ass`, `.idx/.sub` and so on) are handled. Subtitle tracks embedded
 inside MKV/MP4 files are not touched.
 
+![Example: subtitles](../docs/examples/subtitles.png)
+
+*Example report with made-up data.*
+
 ## Setup
 
 The script runs with no input. Settings are in the `CONFIGURATION` block at the top:

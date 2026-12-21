@@ -36,6 +36,12 @@
 
 Both only read from Plex (and Radarr/Sonarr). **Neither changes anything.**
 
+![Example: library stats](../docs/examples/library-stats.png)
+
+![Example: unmatched items](../docs/examples/unmatched-items.png)
+
+*Example report with made-up data.*
+
 ## Get-LibraryStats.ps1
 
 ```powershell

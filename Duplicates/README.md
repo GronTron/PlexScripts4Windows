@@ -41,6 +41,10 @@ It's two steps: **find** writes a report you can review and edit, then **remove*
 | `Find-MediaDuplicates.ps1` | Scans your libraries, groups copies of the same movie or episode, and marks each one Keep, Delete or Review. **Deletes nothing.** |
 | `Remove-MediaDuplicates.ps1` | Takes the newest report and removes only the rows marked Delete. |
 
+![Example: duplicates](../docs/examples/duplicates.png)
+
+*Example report with made-up data.*
+
 ## Setup
 
 Both scripts run with no input. Their settings are in the `CONFIGURATION` block at the top of each file,

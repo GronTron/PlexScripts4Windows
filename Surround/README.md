@@ -41,6 +41,10 @@ for any receiver or soundbar.
 | `Radarr-SearchNoSurround.ps1` | Reads that CSV, finds the movies in Radarr and, with `$Search` on, asks Radarr to search for a better copy of each. |
 | `Plex-DeleteIncompatible.ps1` | Finds files with no audio track at all, and movies with only stereo AAC/MP3 audio. With `$Delete` on, sends them to the Recycle Bin. |
 
+![Example: no surround](../docs/examples/no-surround.png)
+
+*Example report with made-up data.*
+
 ## Setup
 
 All three run with no input, using built-in Windows PowerShell only. Run them on the Plex server as the

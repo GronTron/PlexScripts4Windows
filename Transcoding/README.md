@@ -25,6 +25,10 @@ checked yet.
 When a player can't handle something in a file, Plex converts it on the fly. That costs CPU, can stutter,
 and lowers quality. This report shows which files will cause it, so you can replace them or adjust your players.
 
+![Example: transcode risk](../docs/examples/transcode-risk.png)
+
+*Example report with made-up data.*
+
 ## Risk levels
 
 | Risk | Reasons |

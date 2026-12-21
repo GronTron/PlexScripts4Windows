@@ -11,9 +11,9 @@ PowerShell and batch scripts for managing a Plex library on Windows alongside Ra
 > particular purpose. The author accepts no responsibility or liability for data loss, damage or any other
 > problem that results from using them.
 
-![The library stats page made by Get-LibraryStats.ps1](docs/library-stats.png)
+![Example of the library stats page made by Get-LibraryStats.ps1](docs/examples/library-stats.png)
 
-*The library stats page from `Library/Get-LibraryStats.ps1`, run on the author's server.*
+*The library stats page from `Library/Get-LibraryStats.ps1`. All screenshots here use made-up example data.*
 
 **Tested on:** a real Plex Media Server on Windows 10 22H2 (four libraries, about 33,000 files, with Radarr and
 Sonarr). Each folder's README has the details.
@@ -70,6 +70,39 @@ your Plex token, library folders and Radarr/Sonarr keys by themselves.
 Every script that changes things works the same way: preview first (`-WhatIf`, `-Test`, or report mode), then a
 small real run with `-First 20`, then the rest. Read the folder's README before running a script for the first
 time, and back up Radarr and Sonarr (**System > Backup**) before running the scripts that change them.
+
+## What the reports look like
+
+All of these use made-up example data. The CSV reports open in Excel or any spreadsheet app; they're shown here
+as a spreadsheet would show them, with long cells cut short.
+
+**Duplicates** (`Duplicates/Find-MediaDuplicates.ps1`, HTML and CSV): each group of copies, which one is kept and why.
+
+![Example duplicate report](docs/examples/duplicates.png)
+
+**Corrupt files** (`Health/Find-CorruptMedia.ps1`):
+
+![Example corrupt media report](docs/examples/corrupt-media.png)
+
+**Unmatched and mismatched items** (`Library/Find-UnmatchedItems.ps1`), with how to fix each one:
+
+![Example unmatched items report](docs/examples/unmatched-items.png)
+
+**Transcode risk** (`Transcoding/Get-TranscodeRisk.ps1`): what your player can't play directly, and why.
+
+![Example transcode risk report](docs/examples/transcode-risk.png)
+
+**Radarr/Sonarr path check** (`Sync/Sync-ArrPathsWithPlex.ps1`):
+
+![Example path check report](docs/examples/path-check.png)
+
+**Movies without usable surround audio** (`Surround/Plex-FindNoSurround.ps1`):
+
+![Example no-surround report](docs/examples/no-surround.png)
+
+**Subtitles** (`Subtitles/Remove-NonEnglishSubtitles.ps1`):
+
+![Example subtitle report](docs/examples/subtitles.png)
 
 ## Folders and scripts
 
